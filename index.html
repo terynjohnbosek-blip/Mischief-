@@ -10,6 +10,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="labels"></div>
 
 <!-- HUD -->
 <div id="hud">
@@ -95,14 +96,16 @@
 <div class="panel" id="panel-help">
   <div class="phead"><h2>❓ How to Be a Gremlin</h2><button class="close">✕</button></div>
   <div class="help">
-    <p>Welcome to <b>the Wobbleverse</b>. You are a small gremlin with big feelings and a top hat.</p>
+    <p>Welcome to <b>the Wobbleverse</b>. You are a small one-eyed gremlin with big feelings, a button eye and a top hat (the hat also has an eye).</p>
     <h3>Moving & making</h3>
     <ul>
-      <li><b>A / D</b> or ←/→ — walk &nbsp; <b>W / Space</b> — jump</li>
-      <li><b>Left click</b> — use selected item (dig with pick, place blocks/furniture, eat snacks)</li>
-      <li><b>Right click</b> — always dig (or pick up furniture)</li>
-      <li><b>1–9 / mouse wheel</b> — choose hotbar slot</li>
+      <li><b>W A S D</b> — walk (camera-relative) &nbsp; <b>Space</b> — jump</li>
+      <li><b>Right-drag</b> or <b>arrow keys</b> — orbit the camera &nbsp; <b>Mouse wheel</b> — zoom</li>
+      <li><b>Left click / hold</b> — use selected item: hold with the pick to dig, click to place blocks, furniture or eat snacks</li>
+      <li><b>Shift + hold</b> — dig with anything (also picks up furniture)</li>
+      <li><b>R</b> — rotate furniture before placing &nbsp; <b>1–9</b> — choose hotbar slot</li>
       <li><b>E</b> — use furniture / talk to critters</li>
+      <li>Touch: tap to use, drag to look around, long-press to dig.</li>
     </ul>
     <h3>The productivity loop</h3>
     <ul>
@@ -121,17 +124,17 @@
 
 <!-- touch controls -->
 <div id="touch">
-  <div class="tleft"><button id="tL">◀</button><button id="tR">▶</button></div>
+  <div class="tleft"><div class="dpad"><button id="tU">▲</button><div><button id="tL">◀</button><button id="tD">▼</button><button id="tR">▶</button></div></div></div>
   <div class="tright"><button id="tE">E</button><button id="tJ">⤒</button></div>
 </div>
 
 <div id="title">
   <div class="tcard">
     <h1>MISCHIEF</h1>
-    <p class="tag">a wobbly little life in the Wobbleverse</p>
-    <p>Dig, build, and care for your gremlin.<br/>Finish <b>real-life</b> tasks to earn the coins that keep the madness going.</p>
+    <p class="tag">a cute, slightly creepy little life in the Wobbleverse</p>
+    <p>Dig, build, and care for your one-eyed gremlin in a 3D world where the mushrooms are watching.<br/>Finish <b>real-life</b> tasks to earn the coins that keep the madness going.</p>
     <button id="startbtn">Begin the Wobble ✨</button>
-    <p class="sub">A/D move · Space jump · Click dig/place · E interact · T quests · F focus · B workshop</p>
+    <p class="sub">WASD move · Space jump · Right-drag look · Hold click dig · E interact · T quests · F focus · B workshop</p>
   </div>
 </div>
 

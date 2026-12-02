@@ -1,0 +1,14 @@
+{
+  "name": "mischief",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MISCHIEF - a whimsical 3D productivity life-sim sandbox",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=game.js",
+    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=game.js --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "three": "^0.170.0"
+  }
+}

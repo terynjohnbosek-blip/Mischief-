@@ -1,39 +1,62 @@
 # MISCHIEF — A Wobbly Little Life
 
-A colorful, kooky **productivity life-sim sandbox** for the browser. You play a small gremlin in a top hat
-living in the Wobbleverse, a world of pudding dirt, jellystone, glitter veins, mushroom trees, floating cloud cheese
-and critters with opinions.
+A cute, slightly creepy **3D productivity life-sim sandbox** for the browser. You play a small one-eyed gremlin
+with a button eye, a stitched belly and a top hat (the hat also has an eye). You live in the Wobbleverse, a voxel
+world of pudding dirt, jellystone, glitter veins, giant mushrooms that watch you, tiny gravestones, ghost candles,
+floating cloud cheese and critters with opinions.
 
-Dig and build like a 2D sandbox, look after your gremlin's needs like a life-sim, and power it all by **getting
-real-life stuff done**.
+Dig and build in 3D like a voxel sandbox. Look after your gremlin's needs like a life-sim. Power it all by
+**getting real-life stuff done**.
 
 ## Play
 
-Open `index.html` in a browser. There's no build step and no dependencies. You can also serve the folder with any
-static server, for example `python3 -m http.server`, or host it on GitHub Pages.
+Open `index.html` in a browser. The game is pre-built into `game.js`, so it works straight from the file with no
+server. You can also serve the folder with any static server (for example `python3 -m http.server`) or host it on
+GitHub Pages.
 
 Progress auto-saves to your browser's localStorage.
 
+## Build from source
+
+The source lives in `src/main.js` and uses [three.js](https://threejs.org/). esbuild bundles it into `game.js`.
+
+```sh
+npm install
+npm run build   # or: npm run watch
+```
+
 ## The loop
 
-- **📜 Quest Scroll (T):** add real tasks (Tiny / Normal / Huge) and daily rituals (habits with streaks). Checking them off earns Wobblecoins + XP.
-- **⏳ Brain Kettle (F):** a focus timer (5/15/25/50 min). It keeps running even with the panel closed. Finish a session for a big reward and a random **Oddity**.
-- **Mood multiplier:** your gremlin's average need level scales coin rewards from 0.5× to 1.5×, so looking after it pays off.
-- **🛠️ Workshop (B):** craft blocks from mined materials, and buy snacks and furniture with coins. Higher levels unlock more items.
-- **Needs:** 🍩 Snack · 💤 Snooze · 😂 Giggles · 🫧 Bubbles · 🌀 Weirdness. Furniture restores them: Noodle Bed, Toaster Fridge, Giggle Box, Bubble Tub, Weird-o-tron.
-- **Critters:** Teapot Tim, Sir Wobbles, Mustache Moth, The Sock Goblin, Gloria (Upside-Down) and a Small Grumpy Cloud. Talk to them with **E**. Some ask favors and pay you in oddities.
+- **📜 Quest Scroll (T):** add real tasks (Tiny / Normal / Huge) and daily rituals (habits with streaks). Checking
+  them off earns Wobblecoins + XP.
+- **⏳ Brain Kettle (F):** a focus timer (5/15/25/50 min). It keeps running with the panel closed. Finish a
+  session for a big reward and a random **Oddity**.
+- **Mood multiplier:** your gremlin's average need level scales coin rewards from 0.5× to 1.5×, so looking after
+  it pays off.
+- **🛠️ Workshop (B):** craft blocks from mined materials, and buy snacks and furniture with coins. Higher levels
+  unlock more items.
+- **Needs:** 🍩 Snack · 💤 Snooze · 😂 Giggles · 🫧 Bubbles · 🌀 Weirdness. Furniture restores them: the Cozy
+  Noodle Coffin, Toaster Fridge (it has teeth), Giggle Box, Bubble Tub (the duck watches) and Weird-o-tron.
+- **Critters:** Teapot Tim (one huge eye), Sir Wobbles (a jelly cube with an eyeball roommate), Mustache Moth (six
+  eyes), The Sock Goblin (button eyes), Gloria (Upside-Down) and a Small Grumpy Ghost. Talk to them with **E**.
+  Some ask favors and pay you in oddities.
 - **🎒 Oddities (O):** collect all 24, from "A Jar of Tuesday" to the "Clock That Runs on Gossip".
+- **Day and night:** a winking sun by day, a moon with one big eye by night. Glow Jars and your gremlin's lantern
+  light up the dark and the caves.
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 | --- | --- |
-| A / D, ← / → | Walk |
-| W / Space | Jump |
-| Left click | Use selected item (dig / place / eat) |
-| Right click | Dig, or pick up furniture |
-| 1–9 / wheel | Select hotbar slot |
+| W A S D | Walk (relative to the camera) |
+| Space | Jump |
+| Right-drag / arrow keys | Orbit the camera |
+| Mouse wheel | Zoom |
+| Left click / hold | Use the selected item: hold with the pick to dig, click to place blocks or furniture, eat snacks |
+| Shift + hold | Dig with any item, or pick up furniture |
+| R | Rotate furniture before placing it |
+| 1–9 | Select hotbar slot |
 | E | Use furniture / talk to critters |
 | T / F / B / O / H | Quests / Focus / Workshop / Oddities / Help |
 
-Touch controls appear on phones and tablets.
+On phones and tablets, on-screen buttons appear. Tap to use an item, drag to look around, and long-press to dig.
