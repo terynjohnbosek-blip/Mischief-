@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>MISCHIEF — A Wobbly Little Life</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="needs"></div>
+  <div id="stats">
+    <div class="row"><span id="coins">🪙 0</span><span id="level">Lv 1</span></div>
+    <div class="xpbar"><div id="xpfill"></div></div>
+    <div class="row small"><span id="mood">Mood ×1.0</span><span id="clock">☀️ Day 1</span></div>
+    <div class="row small" id="focusmini"></div>
+  </div>
+</div>
+
+<div id="menubar">
+  <button data-panel="tasks" title="Quest Scroll (T)">📜<span>Quests</span></button>
+  <button data-panel="focus" title="Brain Kettle (F)">⏳<span>Focus</span></button>
+  <button data-panel="shop" title="Workshop (B)">🛠️<span>Workshop</span></button>
+  <button data-panel="odd" title="Oddities (O)">🎒<span>Oddities</span></button>
+  <button data-panel="help" title="Help (H)">❓<span>Help</span></button>
+  <button id="mute" title="Sound">🔊</button>
+</div>
+
+<div id="hotbar"></div>
+<div id="tooltip"></div>
+<div id="toasts"></div>
+<div id="interact"></div>
+
+<!-- Panels -->
+<div class="panel" id="panel-tasks">
+  <div class="phead"><h2>📜 The Quest Scroll</h2><button class="close">✕</button></div>
+  <p class="sub">Real-life tasks → Wobblecoins & XP. A happy gremlin earns more (mood multiplier).</p>
+  <form id="taskform">
+    <input id="taskinput" placeholder="e.g. Wash the dishes (they are plotting)" maxlength="80" autocomplete="off" />
+    <select id="taskdiff">
+      <option value="tiny">🐜 Tiny</option>
+      <option value="normal" selected>🐸 Normal</option>
+      <option value="huge">🐉 Huge</option>
+    </select>
+    <button type="submit">Add</button>
+  </form>
+  <ul id="tasklist" class="list"></ul>
+  <h3>🔁 Daily Rituals <small>(habits — reset each day, build streaks)</small></h3>
+  <form id="habitform">
+    <input id="habitinput" placeholder="e.g. Drink water like a respectable fish" maxlength="80" autocomplete="off" />
+    <button type="submit">Add</button>
+  </form>
+  <ul id="habitlist" class="list"></ul>
+  <h3>🐌 Critter Requests</h3>
+  <ul id="reqlist" class="list"></ul>
+  <p class="sub" id="donecount"></p>
+</div>
+
+<div class="panel" id="panel-focus">
+  <div class="phead"><h2>⏳ The Brain Kettle</h2><button class="close">✕</button></div>
+  <p class="sub">Go do a real thing. The kettle boils while you focus, and something odd pops out when it's done.</p>
+  <div id="kettle">🫖</div>
+  <div id="focustime">--:--</div>
+  <div id="focuslabel"></div>
+  <div class="btnrow" id="focusbtns">
+    <button data-min="5">5 min</button>
+    <button data-min="15">15 min</button>
+    <button data-min="25">25 min</button>
+    <button data-min="50">50 min</button>
+  </div>
+  <div class="btnrow"><button id="focuscancel" class="danger">Give up (no shame)</button></div>
+  <p class="sub" id="focusstats"></p>
+</div>
+
+<div class="panel" id="panel-shop">
+  <div class="phead"><h2>🛠️ The Workshop of Mild Concern</h2><button class="close">✕</button></div>
+  <p class="sub">Craft from mined stuff, buy with Wobblecoins. Some things unlock at higher levels.</p>
+  <div id="shoplist"></div>
+</div>
+
+<div class="panel" id="panel-odd">
+  <div class="phead"><h2>🎒 Oddities & Pockets</h2><button class="close">✕</button></div>
+  <h3>Inventory</h3>
+  <div id="invgrid"></div>
+  <h3>Oddity Collection <small id="oddcount"></small></h3>
+  <p class="sub">Found by finishing focus sessions, digging deep, and helping critters.</p>
+  <div id="oddgrid"></div>
+</div>
+
+<div class="panel" id="panel-help">
+  <div class="phead"><h2>❓ How to Be a Gremlin</h2><button class="close">✕</button></div>
+  <div class="help">
+    <p>Welcome to <b>the Wobbleverse</b>. You are a small gremlin with big feelings and a top hat.</p>
+    <h3>Moving & making</h3>
+    <ul>
+      <li><b>A / D</b> or ←/→ — walk &nbsp; <b>W / Space</b> — jump</li>
+      <li><b>Left click</b> — use selected item (dig with pick, place blocks/furniture, eat snacks)</li>
+      <li><b>Right click</b> — always dig (or pick up furniture)</li>
+      <li><b>1–9 / mouse wheel</b> — choose hotbar slot</li>
+      <li><b>E</b> — use furniture / talk to critters</li>
+    </ul>
+    <h3>The productivity loop</h3>
+    <ul>
+      <li><b>T</b> Quest Scroll: add your real tasks & daily rituals. Check them off for coins + XP.</li>
+      <li><b>F</b> Brain Kettle: focus timer. Finish a session for a big reward and a random Oddity.</li>
+      <li>Your gremlin's <b>Mood</b> (average of needs) multiplies coin rewards from 0.5× to 1.5×.</li>
+      <li>Keep needs up with furniture (<b>B</b> Workshop) and snacks. Furniture: stand near it, press <b>E</b>.</li>
+    </ul>
+    <h3>The needs</h3>
+    <ul>
+      <li>🍩 Snack · 💤 Snooze · 😂 Giggles · 🫧 Bubbles · 🌀 Weirdness (yes, you need weirdness)</li>
+    </ul>
+    <p class="sub">Progress auto-saves in your browser. <button id="resetbtn" class="danger small">Reset world</button></p>
+  </div>
+</div>
+
+<!-- touch controls -->
+<div id="touch">
+  <div class="tleft"><button id="tL">◀</button><button id="tR">▶</button></div>
+  <div class="tright"><button id="tE">E</button><button id="tJ">⤒</button></div>
+</div>
+
+<div id="title">
+  <div class="tcard">
+    <h1>MISCHIEF</h1>
+    <p class="tag">a wobbly little life in the Wobbleverse</p>
+    <p>Dig, build, and care for your gremlin.<br/>Finish <b>real-life</b> tasks to earn the coins that keep the madness going.</p>
+    <button id="startbtn">Begin the Wobble ✨</button>
+    <p class="sub">A/D move · Space jump · Click dig/place · E interact · T quests · F focus · B workshop</p>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
