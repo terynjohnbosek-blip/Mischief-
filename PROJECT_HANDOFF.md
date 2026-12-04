@@ -31,6 +31,7 @@ crystals, electric pastel colors, eyeballs everywhere, stitches, button eyes, ti
 | 4 | The 3D version was tested in a headless browser, tuned and committed (`dabe45c`). |
 | 5 | This handoff document was added. No game code changed. |
 | 6 | Feedback: "Have it low poly blocky look, like a cutesy creepy, unique art style" and "Move away from Minecraft look." The world got a faceted low-poly look (sections 5 and 10), three ecosystems, crystals, sky islands and a new critter. This pass also fixed an old bug that hid every iris and pupil, so all eyes had been rendering as blank white balls. |
+| 7 | Feedback: "Keep updating and perfecting." A polish pass replaced the last cube-shaped details with faceted ones (decorations, furniture, sparks, sun, pick), made feet and shadows follow the sloped ground, added two critters (Burlap Bartholomew and Bunbones), stopped critters spawning on mushroom caps and made caves a little less black. |
 
 ## 3. How to run and build
 
@@ -63,13 +64,13 @@ Everything is in `src/main.js`, in clearly commented sections, in this order:
 | Utils | Seeded random generator (mulberry32), hash-based 2D and 3D value noise, helpers. |
 | Constants and data tables | Blocks, needs, furniture, items, crafting recipes and 24 oddities, all plain JS objects. Content is added mostly by adding rows. |
 | Renderer and scene | WebGLRenderer (sRGB output), fog, hemisphere and directional light, a player lantern point light, and a pool of 4 point lights for the nearest Glow Jars. |
-| Materials | Characters and furniture use `MeshToonMaterial` with a 3-step gradient map (cel shading). Their round shapes use few segments and one normal per facet, so they share the faceted look. Terrain and scenery use flat-shaded Lambert materials with vertex colors. Ink outlines use the inverted-hull method: a back-face black copy, scaled for boxes, spheres, cylinders and polyhedra, and pushed along normals in a shader for tori and tubes. |
+| Materials | Characters and furniture use `MeshToonMaterial` with a 3-step gradient map (cel shading). Their round shapes use few segments and one normal per facet, so they share the faceted look. Every box piece is built slightly wonky: corners nudged, top tapered and leaned, the same way on every load. Terrain and scenery use flat-shaded Lambert materials with vertex colors. Ink outlines use the inverted-hull method: a back-face black copy, scaled for boxes, spheres, cylinders and polyhedra, and pushed along normals in a shader for tori and tubes. |
 | World | A 96 × 48 × 96 voxel grid in a `Uint8Array`. Generation uses fbm terrain, a flattened spawn area, noise-tunnel caves and caverns, ores (fossil sock, glitter), about 30 mushroom and lollipop trees, decoration sprouts, crystals and glow caps on cave floors, and 7 floating cheese islands. A slow noise splits the map into three ecosystems. |
-| Meshing | 6 × 6 chunks of 16 × 16 columns, each with an opaque mesh and an unlit glow mesh. **Natural blocks** (grass, dirt, stone, mushrooms, cheese, candy) are drawn as one continuous low-poly skin using a naive *surface net*: one vertex per grid cell, at the average of that cell's edge crossings plus a fixed random wobble, and one quad for each solid-to-empty boundary. Steps become faceted slopes and caps become lumpy domes. Color is set per facet (cap spots, cheese holes, sock-ore stripes, glowing glitter facets). How many neighboring cells are solid gives soft ambient occlusion, and a "sky occlusion" term from the blocks above darkens overhangs and caves. **Built blocks** (planks, candy bricks, Glow Jars) are drawn as boxes whose corners each get a fixed wobble, with inset details (plank seams, jar faces) mapped onto the wobbly faces. **Decorations** sit on the skin and are chosen per ecosystem: eyeball flowers, gravestones, glow caps, ghost candles, tentacle sprouts and faceted crystal clusters. |
+| Meshing | 6 × 6 chunks of 16 × 16 columns, each with an opaque mesh and an unlit glow mesh. **Natural blocks** (grass, dirt, stone, mushrooms, cheese, candy) are drawn as one continuous low-poly skin using a naive *surface net*: one vertex per grid cell, at the average of that cell's edge crossings plus a fixed random wobble, and one quad for each solid-to-empty boundary. Steps become faceted slopes and caps become lumpy domes. Color is set per facet (cap spots, cheese holes, sock-ore stripes, glowing glitter facets). How many neighboring cells are solid gives soft ambient occlusion, and a "sky occlusion" term from the blocks above darkens overhangs and caves. **Built blocks** (planks, candy bricks, Glow Jars) are drawn as boxes whose corners each get a fixed wobble, with inset details (plank seams, jar faces) mapped onto the wobbly faces. **Decorations** sit on the skin and are chosen per ecosystem. They are built from small faceted solids (stacked rings, lumpy balls, extruded slabs): eyeball flowers with bright unlit eyeballs, leaning arched gravestones, glow caps, melty ghost candles, curling tentacles and crystal clusters. |
 | Raycasting | A voxel DDA ray (Amanatides–Woo) picks blocks and handles camera collision. `THREE.Raycaster` picks furniture. |
-| Sky and scenery | A gradient shader dome with keyframed colors, stars, a canvas-drawn sun sprite that winks, a moon with an eye that tracks, clouds made of faceted puffs (some with eyes), a lavender "jelly sea" plane, a ring of faceted hills and giant mushrooms merged into one mesh, and 12 bobbing sky islands with polyhedron trees and glowing crystals (one in four has an eye underneath). Each piece of scenery is merged into one or two meshes to keep draw calls low. |
-| Characters | The gremlin and seven critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
-| Physics | Axis-separated AABB collision against the voxel grid and furniture cells, gravity, jumping, and auto step-up onto 1-block ledges with visual smoothing. |
+| Sky and scenery | A gradient shader dome with keyframed colors, stars, a faceted 3D sun with crystal rays, a fang and a stitched scar that winks, a moon with an eye that tracks, clouds made of faceted puffs (some with eyes), a lavender "jelly sea" plane, a ring of faceted hills and giant mushrooms merged into one mesh, and 12 bobbing sky islands with polyhedron trees and glowing crystals (one in four has an eye underneath). Each piece of scenery is merged into one or two meshes to keep draw calls low. |
+| Characters | The gremlin and nine critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
+| Physics | Axis-separated AABB collision against the voxel grid and furniture cells, gravity, jumping, and auto step-up onto 1-block ledges. The drawn height of the gremlin and walking critters eases toward the height of the low-poly skin under them, and their blob shadows lie on it and tilt with the slope. |
 | Camera | A third-person orbit camera (yaw, pitch, distance) that collides with terrain. Movement is relative to the camera. |
 | Particles and labels | Particles are one `InstancedMesh` of cubes (up to 500). Speech bubbles, nametags and floating numbers are HTML elements projected from 3D. |
 | Input | Keyboard, mouse (left click or hold to use, right-drag to orbit, wheel to zoom) and touch (tap to use, drag to look, long-press to dig, on-screen d-pad). |
@@ -89,7 +90,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 - Giant low-poly mushroom trees (red spotted caps and purple "Ghoul Caps"), some with **watcher eyeballs** that follow the player and blink.
 - Low-poly candy lollipop trees (Lollipop Candy, which drops Candy Brick) and floating Cloud Cheese islands, each topped with a Glow Jar.
 - Sky islands with polyhedron trees bob in the distance.
-- Ground decorations: eyeball flowers, tiny gravestones, glowing mushrooms, ghost candles and tentacle sprouts.
+- Faceted ground decorations: eyeball flowers whose eyes stay bright at night, leaning gravestones, glowing mushrooms, melty ghost candles and curling tentacle sprouts.
 - An 8-minute day–night cycle with electric pastel sky keyframes (lavender morning, mint noon, pink dusk, deep purple night).
 - The gremlin's lantern lights up nights and caves. Glow Jars light their surroundings.
 
@@ -106,6 +107,8 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
   | Gloria (Upside-Down) | An upside-down snail | 6 cheese |
   | Small Grumpy Ghost | A sheet ghost, floats | 2 glitter |
   | Pebblesworth (Very Shy) | A faceted rock golem with glowing eyes and crystals on his back. Turns away when you get close | 8 jellystone |
+  | Burlap Bartholomew | A burlap sack tied with pink twine, one big yellow button eye, one stitched X eye and a stitched smile. Waddles | 5 mushroom stems |
+  | Bunbones | A pale bunny with a skull for a face, glowing pink pin-prick pupils and long pastel ears. Hops | 3 ghoul caps |
 
   Finishing a favor pays coins and an oddity. Up to 3 favors can be open at once.
 
@@ -149,7 +152,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 | ![Title card](docs/handoff/01-title.jpg) Title card | ![Day](docs/handoff/02-day.jpg) Day, starter furniture |
 | ![Dusk](docs/handoff/03-dusk.jpg) Dusk | ![Night](docs/handoff/04-night.jpg) Night with the lantern on |
 | ![Quest Scroll](docs/handoff/05-quest-scroll.jpg) Quest Scroll (tasks, rituals, requests) | ![Workshop](docs/handoff/06-workshop.jpg) Workshop (craft and buy) |
-| ![Furniture](docs/handoff/07-furniture.jpg) All furniture placed | ![Cave](docs/handoff/08-cave.jpg) Cave with glitter vein and lantern |
+| ![Furniture](docs/handoff/07-furniture.jpg) All furniture placed | ![Cave](docs/handoff/08-cave.jpg) Cave with glitter veins and glow caps |
 
 <img src="docs/handoff/09-mobile.jpg" alt="Phone layout" width="300"> Phone layout (iPhone 13 emulation)
 
@@ -176,7 +179,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 
 ## 9. Known bugs and rough edges
 
-- **The ground's look and its collision don't match exactly.** The low-poly skin smooths each 1-block step into a slope, but walking and collision still use the block grid. At a ledge the gremlin's feet can float or sink by up to about a third of a block.
+- **Collision is still blocky under the slopes.** The gremlin's drawn height follows the low-poly skin, but walking and collision use the block grid. You still step up 1-block ledges, and you can't walk partway up a slope. The drawn height is capped at 0.7 blocks from the true height, so on very steep spots the feet can still sink or float a little.
 - **Single placed dirt or stone blocks become small faceted lumps,** not cubes. That's intended, but anyone who wants straight walls has to build with planks or candy bricks.
 - **Old saves keep cube-shaped lollipop trees.** Worlds made before the low-poly pass built them from Candy Brick, which draws as boxes. Old worlds also have no cave crystals, but they do get the new ground look.
 - **The map edge is a faceted cliff.** Out-of-bounds counts as an invisible wall for movement.
@@ -184,7 +187,6 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 - **Critter AI is very simple.** It's random wandering, a hop when blocked, and flyers that hover. They can wander into caves or get stuck in corners.
 - **Furniture use positions are approximate.** Sitting and lying poses are placed roughly. Getting up tries the front, back and sides, and if all are blocked it puts the gremlin on top.
 - **Lighting is approximate.** Only the 4 nearest Glow Jars cast real light. There are no real-time shadows, only blob shadows under characters.
-- **The Wiggle Pick model reads as a hook more than a pickaxe.**
 - **The hotbar shows at most 12 item types.** Anything else is only visible in the Oddities panel.
 - **Old 2D saves are not migrated.** The 3D version uses a new save key.
 - **No settings screen.** There is only a mute button: no volume, no reduced motion, no key rebinding.
@@ -207,21 +209,21 @@ Done in the low-poly pass:
 - Three ecosystems with their own grass colors and decorations, and a punchier palette.
 - A new critter from the references: Pebblesworth, a rock golem with glowing eyes.
 - A spinning faceted gem cursor and faceted pebble hotbar icons in place of cube outlines and cube icons.
+- Faceted decorations, slightly wonky furniture, gem-shaped sparks, a faceted 3D sun and a wavy crystal Wiggle Pick with an eye.
+- Two more critters from the references: Burlap Bartholomew (burlap sack, yellow button eye, stitches) and Bunbones (skull-face bunny with long pastel ears).
+- Feet and shadows follow the sloped ground.
 
 Still open from the references:
 
 - More creatures:
-  - a burlap creature with a big yellow button eye and stitches
   - a one-eyed purple feathered creature on a pedestal
   - a stitched green zombie-ish creature with X eyes and its tongue out
-  - a pale bunny with a skull face and long pastel ears
   - a lava cube with glowing holes
   - a blue cube creature with tusks
   - a cake-shaped creature
   - small cute aliens and slimes
 - Ecosystems with their own blocks and creatures, not just their own colors and decorations.
-- A faceted low-poly sun to match the moon. The sun is still a flat drawn sprite.
-- Make ledges match the slopes better: snap the gremlin's feet to the skin height, or smooth step-ups.
+- Collision that follows the slopes, so the gremlin can walk partway up a hill instead of stepping up whole blocks.
 
 **Other planned improvements:**
 - Smarter critters with schedules, homes and reactions to the time of day.

@@ -38,7 +38,7 @@ npm run build   # or: npm run watch
 - **Needs:** 🍩 Snack · 💤 Snooze · 😂 Giggles · 🫧 Bubbles · 🌀 Weirdness. Furniture restores them: the Cozy
   Noodle Coffin, Toaster Fridge (it has teeth), Giggle Box, Bubble Tub (the duck watches) and Weird-o-tron.
 - **Critters:** Teapot Tim (one huge eye), Sir Wobbles (a jelly cube with an eyeball roommate), Mustache Moth (six
-  eyes), The Sock Goblin (button eyes), Gloria (Upside-Down), a Small Grumpy Ghost and Pebblesworth (a very shy crystal rock golem). Talk to them with **E**.
+  eyes), The Sock Goblin (button eyes), Gloria (Upside-Down), a Small Grumpy Ghost, Pebblesworth (a very shy crystal rock golem), Burlap Bartholomew (a sack with one yellow button eye) and Bunbones (a bunny with a skull for a face). Talk to them with **E**.
   Some ask favors and pay you in oddities.
 - **🎒 Oddities (O):** collect all 24, from "A Jar of Tuesday" to the "Clock That Runs on Gossip".
 - **Day and night:** a winking sun by day, a moon with one big eye by night. Glow Jars and your gremlin's lantern

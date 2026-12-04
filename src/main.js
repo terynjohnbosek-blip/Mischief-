@@ -210,7 +210,19 @@ function addOutline(root, t = 0.035) {
   return root;
 }
 function M(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+// boxes come out a little hand-made: each corner nudged, the top tapered and leaned. Same build order, same wonk.
+let wonkN = 0;
+const box = (w, h, d) => {
+  const g = new THREE.BoxGeometry(w, h, d), r = mulberry32(0x5eed + wonkN++ * 7919), p = g.attributes.position, J = {};
+  const sk = [(r() - 0.5) * Math.min(0.1, h * 0.08), (r() - 0.5) * Math.min(0.08, h * 0.06)], tp = 1 - r() * 0.07;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), key = (x > 0) * 4 + (y > 0) * 2 + (z > 0), up = y > 0, k = up ? tp : 1;
+    J[key] ||= [(r() - 0.5) * Math.min(0.05, w * 0.08), (r() - 0.5) * Math.min(0.05, h * 0.08), (r() - 0.5) * Math.min(0.05, d * 0.08)];
+    p.setXYZ(i, x * k + J[key][0] + (up ? sk[0] : 0), y + J[key][1], z * k + J[key][2] + (up ? sk[1] : 0));
+  }
+  g.computeVertexNormals();
+  return g;
+};
 // low-poly everywhere: round shapes get few segments and one normal per facet, so characters, furniture and
 // sky props share the faceted look of the ground. Type and parameters are kept so addOutline still sizes the ink.
 function facet(g) { const n = g.toNonIndexed(); n.type = g.type; n.parameters = g.parameters; n.computeVertexNormals(); g.dispose(); return n; }
@@ -418,6 +430,56 @@ class Buf {
       face(r1[i], r1[j], tip);
     }
   }
+  // one facet wound to face away from `out` point; fake = shade by a made-up light (for the unlit glow material)
+  fface(a, b, c, o, col, fake) {
+    let n = triNormal(a, b, c);
+    const m = [(a[0] + b[0] + c[0]) / 3 - o[0], (a[1] + b[1] + c[1]) / 3 - o[1], (a[2] + b[2] + c[2]) / 3 - o[2]];
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) { [b, c] = [c, b]; n = [-n[0], -n[1], -n[2]]; }
+    let cc = col;
+    if (fake) { const k = 0.5 + 0.55 * Math.max(0, n[0] * 0.45 + n[1] * 0.75 + n[2] * 0.48); cc = [Math.min(1, col[0] * k + 0.04), Math.min(1, col[1] * k + 0.04), Math.min(1, col[2] * k + 0.04)]; }
+    this.vert(a, n, cc); this.vert(b, n, cc); this.vert(c, n, cc);
+  }
+  // a stack of horizontal rings [x, y, z, r, turn] joined into one faceted solid: stalks, tentacles, candles,
+  // caps, balls. A ring with r = 0 is a point. Ends with r > 0 get a flat cap.
+  stack(rings, sides, rot, col, fake = false) {
+    const R = rings.map(([x, y, z, r, tw = 0]) => Array.from({ length: sides }, (_, i) => { const a = rot + tw + (i / sides) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }));
+    for (let k = 0; k + 1 < rings.length; k++) {
+      const A = R[k], Bq = R[k + 1], o = [(rings[k][0] + rings[k + 1][0]) / 2, (rings[k][1] + rings[k + 1][1]) / 2, (rings[k][2] + rings[k + 1][2]) / 2];
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        if (rings[k][3] > 0) this.fface(A[i], A[j], Bq[j], o, col, fake);
+        if (rings[k + 1][3] > 0) this.fface(A[i], Bq[j], Bq[i], o, col, fake);
+      }
+    }
+    for (const k of [0, rings.length - 1]) {
+      if (rings[k][3] <= 0) continue;
+      const c = rings[k], o = [c[0], c[1] + (k ? -1 : 1), c[2]];
+      for (let i = 0; i < sides; i++) this.fface([c[0], c[1], c[2]], R[k][i], R[k][(i + 1) % sides], o, col, fake);
+    }
+  }
+  // a lumpy low-poly ball (two staggered rings and two poles)
+  ball(cx, cy, cz, r, col, fake = false, sy = 1, rot = 0) {
+    this.stack([[cx, cy - r * sy, cz, 0], [cx, cy - r * 0.42 * sy, cz, r * 0.9], [cx, cy + r * 0.42 * sy, cz, r * 0.9, Math.PI / 5], [cx, cy + r * sy, cz, 0]], 5, rot, col, fake);
+  }
+  // a flat polygon facing `dir` (iris, pupil, carvings)
+  disc(c, dir, r, sides, col, rot = 0) {
+    const up = Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = triNormal([0, 0, 0], dir, up), v = triNormal([0, 0, 0], u, dir);
+    const P = Array.from({ length: sides }, (_, i) => { const a = rot + (i / sides) * Math.PI * 2, ca = Math.cos(a) * r, sa = Math.sin(a) * r; return [c[0] + u[0] * ca + v[0] * sa, c[1] + u[1] * ca + v[1] * sa, c[2] + u[2] * ca + v[2] * sa]; });
+    const o = [c[0] - dir[0], c[1] - dir[1], c[2] - dir[2]];
+    for (let i = 0; i < sides; i++) this.fface(c, P[i], P[(i + 1) % sides], o, col, false);
+  }
+  // a convex 2D profile (x, y) extruded by depth d, placed with tf(local point) -> world point
+  slab(profile, d, tf, col) {
+    const F = profile.map(([x, y]) => tf([x, y, d / 2])), Bk = profile.map(([x, y]) => tf([x, y, -d / 2]));
+    let mx = 0, my = 0; for (const [x, y] of profile) { mx += x; my += y; } mx /= profile.length; my /= profile.length;
+    const o = tf([mx, my, 0]), cf = tf([mx, my, d / 2]), cb = tf([mx, my, -d / 2]);
+    for (let i = 0; i < profile.length; i++) {
+      const j = (i + 1) % profile.length;
+      this.fface(cf, F[i], F[j], o, col, false); this.fface(cb, Bk[i], Bk[j], o, col, false);
+      this.fface(F[i], F[j], Bk[j], o, col, false); this.fface(F[i], Bk[j], Bk[i], o, col, false);
+    }
+  }
   boxAt(cx, cy, cz, sx, sy, sz, col, shadeIt = false) {
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     for (const f of FACES) {
@@ -496,7 +558,7 @@ function biomeAt(x, z) {
 function caveF(x, y, z) {
   if (x < 0 || x >= SX || z < 0 || z >= SZ || y >= SY || y < 0) return 1;
   const n = above[I(x, y, z)];
-  return n ? clamp(1 - n * 0.0135, 0.07, 0.92) : 1;
+  return n ? clamp(1 - n * 0.012, 0.2, 0.92) : 1;
 }
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -519,7 +581,10 @@ let netCache = new Map();
 function netV(cx, cy, cz) {
   const key = (cx + 2) + 128 * ((cz + 2) + 128 * (cy + 2));
   let v = netCache.get(key);
-  if (v) return v;
+  if (!v) { v = netVRaw(cx, cy, cz); netCache.set(key, v); }
+  return v;
+}
+function netVRaw(cx, cy, cz) {
   const c = [];
   let n = 0;
   for (let k = 0; k < 8; k++) { const s = natAt(cx + (k & 1), cy + ((k >> 1) & 1), cz + (k >> 2)); c.push(s); n += s; }
@@ -530,9 +595,38 @@ function netV(cx, cy, cz) {
     if (c[j | k << 1] !== c[j | k << 1 | 4]) { sx += cx + j + 0.5; sy += cy + k + 0.5; sz += cz + 1; m++; }
   }
   if (!m) { sx = cx + 1; sy = cy + 1; sz = cz + 1; m = 1; }
-  v = [sx / m + (hash3(cx, cy, cz, 201) - 0.5) * 0.26, sy / m + (hash3(cx, cy, cz, 202) - 0.5) * 0.16, sz / m + (hash3(cx, cy, cz, 203) - 0.5) * 0.26, n];
-  netCache.set(key, v);
-  return v;
+  return [sx / m + (hash3(cx, cy, cz, 201) - 0.5) * 0.26, sy / m + (hash3(cx, cy, cz, 202) - 0.5) * 0.16, sz / m + (hash3(cx, cy, cz, 203) - 0.5) * 0.26, n];
+}
+// the height of the ground skin under (px, pz) for feet at height fy, blended from the four nearest skin vertices,
+// with its slope. null when the feet aren't on natural ground (planks, jars, furniture).
+const _skin = { h: 0, gx: 0, gz: 0 };
+function skinHeight(px, pz, fy) {
+  const by = Math.round(fy) - 1;
+  // natural ground somewhere under the footprint (right after a step-up the centre is still over the lower floor)
+  let nat = false;
+  for (const [ox, oz] of [[0, 0], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+    const bx = Math.floor(px + ox), bz = Math.floor(pz + oz);
+    if (boxyAt(bx, by, bz) || (inBounds(bx, by, bz) && furnCells.has(I(bx, by, bz)))) return null;
+    if (natAt(bx, by, bz)) nat = true;
+  }
+  if (!nat) return null;
+  const X0 = Math.floor(px), Z0 = Math.floor(pz), fx = px - X0, fz = pz - Z0, H = [];
+  for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    let h = fy;
+    for (let cy = by + 1; cy >= by - 1; cy--) { const v = netVRaw(X0 - 1 + dx, cy, Z0 - 1 + dz); if (v[3] > 0 && v[3] < 8) { h = v[1]; break; } }
+    H.push(h);
+  }
+  const a = H[0] + (H[1] - H[0]) * fx, b = H[2] + (H[3] - H[2]) * fx;
+  _skin.h = a + (b - a) * fz;
+  _skin.gx = (H[1] - H[0]) * (1 - fz) + (H[3] - H[2]) * fz; _skin.gz = b - a;
+  return _skin;
+}
+// ease an entity's drawn height toward the skin under it (or back to its true height in the air / on boxes)
+function groundOffset(e, dt, fly = false) {
+  const sk = !fly && e.onGround ? skinHeight(e.x, e.z, e.y) : null;
+  const want = sk ? clamp(sk.h - e.y, -0.7, 0.7) : 0;
+  e.gOff = (e.gOff || 0) + (want - (e.gOff || 0)) * Math.min(1, dt * 16);
+  return sk;
 }
 // a concave corner (many solid neighbours) is darker, a convex one a touch brighter: soft AO for free
 const netAO = (n) => clamp(1 + (4 - n) * 0.085, 0.62, 1.1);
@@ -683,10 +777,14 @@ const DECO_MIX = [
   [5, 5, 5, 2, 4, 2, 0],    // Crystal Glade: crystals everywhere
 ];
 const CRYSTAL_COLS = [[0x5ff6ff, 0xa06bff, 0x7dffcf], [0xff6fd8, 0xffa24a, 0xffe45c], [0xa06bff, 0x5ff6ff, 0xff6fd8]];
+// which decoration grows at a DECO cell: picked from the cover (cave or open sky) and the ecosystem
+function decoKind(x, y, z, cave = caveF(x, y, z)) {
+  const hv = hash3(x, y, z, 11);
+  return cave < 0.4 ? (hv < 0.6 ? 5 : 2) : DECO_MIX[biomeAt(x, z)][Math.floor(hv * 7)];
+}
 function buildDeco(op, gl, x, y, z) {
   const cave = caveF(x, y, z);
-  const hv = hash3(x, y, z, 11);
-  const v = cave < 0.4 ? (hv < 0.6 ? 5 : 2) : DECO_MIX[biomeAt(x, z)][Math.floor(hv * 7)];
+  const v = decoKind(x, y, z, cave);
   // sit on the ground skin (or the wonky box) below: average the four corners under this spot
   let ax = 0, ay = 0, az = 0;
   const onBox = boxyAt(x, y - 1, z);
@@ -697,32 +795,48 @@ function buildDeco(op, gl, x, y, z) {
   const C = (hex) => mul(lin(hex), cave);
   const stalk = C(0x4fb37f);
   switch (v) {
-    case 0: { // eyeball flower
-      op.boxAt(cx, by + 0.25, cz, 0.07, 0.5, 0.07, stalk);
-      op.boxAt(cx, by + 0.62, cz, 0.28, 0.28, 0.28, C(0xffffff));
-      const side = Math.floor(hash3(x, y, z, 14) * 4);
-      const [px, pz] = [[0, 0.145], [0.145, 0], [0, -0.145], [-0.145, 0]][side];
-      op.boxAt(cx + px, by + 0.63, cz + pz, px ? 0.02 : 0.13, 0.13, pz ? 0.02 : 0.13, C(0x6b3fa0));
-      op.boxAt(cx + px * 1.05, by + 0.63, cz + pz * 1.05, px ? 0.02 : 0.06, 0.06, pz ? 0.02 : 0.06, C(0x14081f));
-      op.boxAt(cx - 0.1, by + 0.32, cz, 0.16, 0.04, 0.08, stalk);
+    case 0: { // eyeball flower: a leaning stalk, a leaf and a faceted eyeball that stares somewhere
+      const hx = (k) => hash3(x, y, z, 14 + k);
+      const lx = (hx(0) - 0.5) * 0.16, lz = (hx(1) - 0.5) * 0.16, ht = 0.5 + hx(2) * 0.18;
+      op.stack([[cx, by, cz, 0.04], [cx + lx * 0.5, by + ht * 0.55, cz + lz * 0.5, 0.032], [cx + lx, by + ht, cz + lz, 0.026]], 4, hx(3) * 2, stalk);
+      const la = hx(4) * Math.PI * 2, lc = [cx + Math.cos(la) * 0.04, by + 0.2, cz + Math.sin(la) * 0.04];
+      op.slab([[0, 0], [0.05, 0.09], [0.15, 0.16], [0.1, 0.04]], 0.02, (q) => [lc[0] + Math.cos(la) * q[0] - Math.sin(la) * q[2], lc[1] + q[1], lc[2] + Math.sin(la) * q[0] + Math.cos(la) * q[2]], stalk);
+      const hc = [cx + lx, by + ht + 0.14, cz + lz], r = 0.15;
+      // the eyeball sits on the unlit glow mesh with made-up shading, so it stays bright and watches you at night too
+      gl.ball(hc[0], hc[1], hc[2], r, lin(0xfff6fb), true, 1, hx(5) * 2);
+      const ea = hx(6) * Math.PI * 2, dir = [Math.cos(ea) * 0.97, 0.24, Math.sin(ea) * 0.97];
+      gl.disc([hc[0] + dir[0] * r * 0.98, hc[1] + dir[1] * r * 0.98, hc[2] + dir[2] * r * 0.98], dir, r * 0.66, 6, lin([0x8a4fe0, 0x2a9d8f, 0xe0408f][Math.floor(hx(7) * 3)]), hx(8));
+      gl.disc([hc[0] + dir[0] * (r * 0.98 + 0.012), hc[1] + dir[1] * (r * 0.98 + 0.012), hc[2] + dir[2] * (r * 0.98 + 0.012)], dir, r * 0.32, 5, lin(0x14081f), hx(9));
+      gl.disc([hc[0] + dir[0] * (r * 0.98 + 0.02), hc[1] + dir[1] * (r * 0.98 + 0.02) + 0.035, hc[2] + dir[2] * (r * 0.98 + 0.02)], dir, r * 0.1, 4, lin(0xffffff), 0.3);
       break;
     }
-    case 1: { // tiny gravestone
-      op.boxAt(cx, by + 0.22, cz, 0.36, 0.44, 0.12, C(0xb8b0d0), true);
-      op.boxAt(cx, by + 0.46, cz, 0.26, 0.06, 0.12, C(0xb8b0d0), true);
-      op.boxAt(cx, by + 0.28, cz + 0.065, 0.04, 0.18, 0.01, C(0x6b5a8a));
-      op.boxAt(cx, by + 0.32, cz + 0.065, 0.14, 0.04, 0.01, C(0x6b5a8a));
+    case 1: { // tiny gravestone: an arched slab that leans a bit, with a carved cross
+      const hx = (k) => hash3(x, y, z, 30 + k);
+      const yaw = (hx(0) - 0.5) * 1.2, tilt = (hx(1) - 0.5) * 0.34, roll = (hx(2) - 0.5) * 0.2, w = 0.17 + hx(3) * 0.05, h = 0.4 + hx(4) * 0.14;
+      const cy0 = Math.cos(yaw), sy0 = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roll), sr = Math.sin(roll);
+      const tf = ([px, py, pz]) => { const x1 = px * cr - py * sr, y1 = px * sr + py * cr; const y2 = y1 * ct - pz * st, z2 = y1 * st + pz * ct; return [cx + x1 * cy0 + z2 * sy0, by - 0.05 + y2, cz - x1 * sy0 + z2 * cy0]; };
+      const stoneC = C([0xb8b0d0, 0xa79fc4, 0xc9c0dd][Math.floor(hx(5) * 3)]);
+      op.slab([[-w, 0], [w, 0], [w * 1.04, h * 0.72], [w * 0.62, h * 0.94], [0, h], [-w * 0.62, h * 0.94], [-w * 1.04, h * 0.72]], 0.11, tf, stoneC);
+      const ink = C(0x5a4a7a), f = 0.058;
+      op.slab([[-0.018, h * 0.28], [0.018, h * 0.28], [0.018, h * 0.78], [-0.018, h * 0.78]], 0.01, (q) => tf([q[0], q[1], q[2] + f]), ink);
+      op.slab([[-0.07, h * 0.6], [0.07, h * 0.6], [0.07, h * 0.66], [-0.07, h * 0.66]], 0.01, (q) => tf([q[0], q[1], q[2] + f]), ink);
       break;
     }
-    case 2: { // glowing mushroom
-      op.boxAt(cx, by + 0.15, cz, 0.08, 0.3, 0.08, C(0xf4ead6));
-      gl.boxAt(cx, by + 0.34, cz, 0.32, 0.12, 0.32, lin([0x7bffb2, 0xff9de2, 0x8fe3ff][Math.floor(hash3(x, y, z, 17) * 3)]), true);
+    case 2: { // glowing mushroom: a bent stem and a faceted glowing cap
+      const hx = (k) => hash3(x, y, z, 17 + k);
+      const lx = (hx(1) - 0.5) * 0.12, lz = (hx(2) - 0.5) * 0.12, ht = 0.24 + hx(3) * 0.14;
+      op.stack([[cx, by, cz, 0.05], [cx + lx * 0.4, by + ht * 0.5, cz + lz * 0.4, 0.04], [cx + lx, by + ht, cz + lz, 0.045]], 5, hx(4) * 2, C(0xf4ead6));
+      const cc = lin([0x7bffb2, 0xff9de2, 0x8fe3ff][Math.floor(hx(0) * 3)]), rr = 0.16 + hx(5) * 0.07;
+      gl.stack([[cx + lx, by + ht - 0.03, cz + lz, rr * 0.55], [cx + lx * 1.1, by + ht + 0.03, cz + lz * 1.1, rr], [cx + lx * 1.2, by + ht + 0.11, cz + lz * 1.2, rr * 0.62, 0.4], [cx + lx * 1.25, by + ht + 0.15, cz + lz * 1.25, 0]], 6, hx(6) * 2, cc, true);
       break;
     }
-    case 3: { // ghost candle
-      op.boxAt(cx, by + 0.17, cz, 0.14, 0.34, 0.14, C(0xfff6ea));
-      op.boxAt(cx + 0.05, by + 0.25, cz, 0.06, 0.12, 0.16, C(0xfff6ea));
-      gl.boxAt(cx, by + 0.42, cz, 0.07, 0.11, 0.07, lin(0xffc861));
+    case 3: { // ghost candle: a melty hexagonal candle with a drip and a pointy flame
+      const hx = (k) => hash3(x, y, z, 50 + k);
+      const ht = 0.24 + hx(0) * 0.18, wax = C(0xfff6ea), rot = hx(1) * 2;
+      op.stack([[cx, by, cz, 0.085], [cx + 0.01, by + ht * 0.6, cz, 0.075, 0.2], [cx + 0.015, by + ht, cz, 0.07, 0.1]], 6, rot, wax);
+      const da = hx(2) * Math.PI * 2, dx = Math.cos(da) * 0.075, dz = Math.sin(da) * 0.075;
+      op.stack([[cx + dx, by + ht * 0.45, cz + dz, 0], [cx + dx, by + ht * 0.62, cz + dz, 0.03], [cx + dx * 0.9, by + ht + 0.01, cz + dz * 0.9, 0.035]], 4, rot, wax);
+      gl.stack([[cx + 0.015, by + ht + 0.01, cz, 0.02], [cx + 0.02, by + ht + 0.06, cz, 0.045], [cx + 0.03, by + ht + 0.17, cz, 0]], 4, rot, lin(0xffc861), true);
       break;
     }
     case 5: { // crystal cluster: 3-5 lopsided glowing gems
@@ -738,9 +852,14 @@ function buildDeco(op, gl, x, y, z) {
       }
       break;
     }
-    default: { // tentacle sprout
-      for (let i = 0; i < 5; i++) op.boxAt(cx + Math.sin(i * 1.3) * 0.06 * i, by + 0.06 + i * 0.11, cz, 0.12 - i * 0.015, 0.12, 0.12 - i * 0.015, C(i % 2 ? 0x9b6bff : 0xb98aff));
-      op.boxAt(cx + Math.sin(6.5) * 0.3, by + 0.62, cz, 0.08, 0.08, 0.08, C(0xff9de2));
+    default: { // tentacle sprout: a curling faceted tentacle with a pink tip
+      const hx = (k) => hash3(x, y, z, 60 + k);
+      const ca = hx(0) * Math.PI * 2, curl = 0.18 + hx(1) * 0.16, ht = 0.55 + hx(2) * 0.25, R = [];
+      for (let i = 0; i <= 5; i++) { const t = i / 5, bend = curl * t * t; R.push([cx + Math.cos(ca) * bend, by + ht * Math.sin(t * 1.35) / Math.sin(1.35), cz + Math.sin(ca) * bend, (1 - t * 0.85) * 0.075, i * 0.35]); }
+      op.stack(R, 5, hx(3) * 2, C(0xa57bff));
+      const tip = R[R.length - 1];
+      op.ball(tip[0] + Math.cos(ca) * 0.04, tip[1] + 0.02, tip[2] + Math.sin(ca) * 0.04, 0.045, C(0xff9de2));
+      for (let i = 1; i < 4; i++) { const q = R[i], sa = ca + Math.PI; op.disc([q[0] + Math.cos(sa) * q[3] * 0.95, q[1], q[2] + Math.sin(sa) * q[3] * 0.95], [Math.cos(sa), 0, Math.sin(sa)], q[3] * 0.45, 5, C(0xffd6f0)); }
     }
   }
 }
@@ -805,24 +924,30 @@ const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenua
 skyGroup.add(new THREE.Points(starGeo, starMat));
 
 function faceTexture(draw) { const c = document.createElement('canvas'); c.width = c.height = 256; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-function drawSun(g, wink) {
-  g.translate(128, 128);
-  g.fillStyle = '#ffd96b';
-  for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(70, -14); g.lineTo(122, 0); g.lineTo(70, 14); g.fill(); }
-  g.lineWidth = 8; g.strokeStyle = '#2b1347'; g.fillStyle = '#ffd43b';
-  g.beginPath(); g.arc(0, 0, 76, 0, 7); g.fill(); g.stroke();
-  g.fillStyle = '#2b1347'; g.lineWidth = 7;
-  g.beginPath(); g.arc(-26, -10, 9, 0, 7); g.fill();
-  if (wink) { g.fillRect(14, -14, 26, 7); } else { g.beginPath(); g.arc(26, -10, 9, 0, 7); g.fill(); }
-  g.beginPath(); g.arc(0, 12, 26, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-6, 34); g.lineTo(-1, 46); g.lineTo(4, 34); g.fill(); // fang
-  g.fillStyle = '#ff9de2aa'; g.beginPath(); g.arc(-48, 16, 12, 0, 7); g.arc(48, 16, 12, 0, 7); g.fill();
-  g.strokeStyle = '#2b1347'; g.lineWidth = 4; g.beginPath(); g.moveTo(30, 30); g.lineTo(58, 44); g.stroke();
-  for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(34 + i * 7, 26 + i * 3.5); g.lineTo(30 + i * 7, 36 + i * 3.5); g.stroke(); }
+// the sun: a faceted ball with a ring of crystal rays, a fang and a stitched scar. It winks now and then.
+const sunG = new THREE.Group(); skyGroup.add(sunG);
+const sunMat = (hex) => new THREE.MeshBasicMaterial({ color: hex, fog: false });
+{
+  const tint = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  M(lp(new THREE.IcosahedronGeometry(24, 1), 0xffd43b, { vary: 0.22, sd: 31 }), tint, 0, 0, 0, sunG);
+  const rays = new THREE.Group(); sunG.add(rays); sunG.userData.rays = rays;
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2, long = i % 2 ? 1 : 1.35;
+    const r = M(lp(new THREE.OctahedronGeometry(1, 0), i % 2 ? 0xffa83b : 0xffe066, { vary: 0.3, sd: 40 + i }), tint, Math.cos(a) * 31 * long, Math.sin(a) * 31 * long, -4, rays);
+    r.scale.set(3.4, 9 * long, 2.2); r.rotation.z = a - Math.PI / 2;
+  }
+  const ink = sunMat(0x2b1347), face = new THREE.Group(); face.position.z = 21.5; sunG.add(face);
+  const eyes = [];
+  for (const sx of [-1, 1]) { const e = M(sph(3.4, 6, 5), ink, sx * 8.5, 4, 0, face); e.scale.set(1, 1.25, 0.35); eyes.push(e); M(sph(1, 5, 4), sunMat(0xffffff), sx * 8.5 + 1.1, 5.6, 1.2, face); }
+  sunG.userData.eyes = eyes;
+  const mouth = M(new THREE.TorusGeometry(7, 0.9, 4, 9, Math.PI * 0.8), ink, 0, -2, 1, face); mouth.rotation.z = Math.PI * 1.1;
+  M(cone(1.4, 3.4, 4), sunMat(0xffffff), -1.5, -9.4, 1.4, face).rotation.x = Math.PI;
+  for (const sx of [-1, 1]) { const bl = M(sph(3, 6, 4), sunMat(0xff9de2), sx * 14, -3, -0.5, face); bl.scale.set(1, 0.6, 0.3); }
+  const scar = new THREE.Group(); scar.position.set(13, -11, 0.5); scar.rotation.z = -0.5; face.add(scar);
+  M(new THREE.BoxGeometry(10, 0.7, 0.5), ink, 0, 0, 0, scar);
+  for (let i = 0; i < 4; i++) M(new THREE.BoxGeometry(0.6, 3, 0.5), ink, -3.6 + i * 2.4, 0, 0, scar);
+  sunG.traverse((o) => { o.renderOrder = -9; });
 }
-const sunTex = [faceTexture((g) => drawSun(g, false)), faceTexture((g) => drawSun(g, true))];
-const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex[0], fog: false, depthWrite: false, transparent: true }));
-sunSprite.scale.setScalar(70); sunSprite.renderOrder = -9; skyGroup.add(sunSprite);
 
 const moon = new THREE.Group(); skyGroup.add(moon);
 M(sph(24, 24, 16), new THREE.MeshBasicMaterial({ color: 0xefe6ff, fog: false }), 0, 0, 0, moon);
@@ -993,8 +1118,15 @@ function buildPlayerModel() {
   const armR = new THREE.Group(); armR.position.set(0.38, 0.88, 0); body.add(armR);
   M(cyl(0.055, 0.06, 0.34, 8), purple, 0, -0.15, 0, armR).rotation.z = 0.2;
   const tool = new THREE.Group(); tool.position.set(0.04, -0.32, 0.05); armR.add(tool);
-  M(cyl(0.03, 0.03, 0.6, 6), tm(0xc98b5a), 0, 0.15, 0.1, tool).rotation.x = 1.2;
-  const head = M(new THREE.TorusGeometry(0.2, 0.035, 6, 12, Math.PI * 0.9), tm(0x8fb8c9), 0, 0.27, 0.42, tool); head.rotation.y = Math.PI / 2; head.rotation.x = -0.3;
+  { // the Wiggle Pick: a wavy handle, a crescent of two crystal prongs and a little eye that watches you dig
+    const pk = new THREE.Group(); pk.position.set(0, 0.15, 0.1); pk.rotation.x = 1.2; tool.add(pk);
+    const wig = new THREE.CatmullRomCurve3(Array.from({ length: 7 }, (_, i) => new THREE.Vector3(Math.sin(i * 1.9) * 0.03, -0.3 + i * 0.1, Math.cos(i * 1.4) * 0.012)));
+    M(new THREE.TubeGeometry(wig, 12, 0.028, 5, false), tm(0xc98b5a), 0, 0, 0, pk);
+    M(cyl(0.04, 0.04, 0.08, 6), tm(0xff5fb7), Math.sin(1.9) * 0.03, -0.2, 0, pk).userData.noOutline = true;
+    const lump = M(new THREE.IcosahedronGeometry(0.075, 0), tm(0x9b6bff), 0, 0.31, 0, pk); lump.rotation.set(0.4, 0.3, 0);
+    for (const sz of [1, -1]) { const pr = M(cone(0.05, 0.24, 5), tm(sz > 0 ? 0x8fe3ff : 0xd7b8ff), 0, 0.29, sz * 0.13, pk); pr.rotation.x = sz * (Math.PI / 2 + 0.3); }
+    const pe = eyeball(0.042, 0xc0367a); pe.position.set(0.06, 0.32, 0); pe.rotation.y = Math.PI / 2; pk.add(pe);
+  }
   const held = M(box(0.22, 0.22, 0.22), tm(0xffffff), 0, -0.05, 0.12, armR); held.visible = false;
   const heldEmoji = null;
   const armL = new THREE.Group(); armL.position.set(-0.38, 0.88, 0); body.add(armL);
@@ -1012,6 +1144,8 @@ const CRITTER_TYPES = [
   { kind: 'snail', name: 'Gloria (Upside-Down)', h: 0.9, lines: ['Everything looks normal from here.', 'I\'m in no rush. I\'ve never been in a rush. I was born slow.', 'The sky is a floor if you\'re brave.', 'Hello down there. Or up. Whatever.'], want: ['cheese', 6] },
   { kind: 'ghost', name: 'Small Grumpy Ghost', h: 1.0, lines: ['Boo. That\'s it. That\'s the whole thing.', 'I haunt this field. Recreationally.', 'Hmph. Fine. You can be spooky too.', 'I used to be a bedsheet. Now I\'m a bedsheet with feelings.'], want: ['glitter', 2], fly: true },
   { kind: 'golem', name: 'Pebblesworth (Very Shy)', h: 1.1, lines: ['Oh! You saw me. I was being a rock.', 'The crystals on my back are feelings. They leaked out.', 'I am four thousand years old and still nervous at parties.', 'Please don\'t look directly at me. Or do. No. Yes. Oh no.', 'I collect jellystone. It reminds me of my cousins.'], want: ['stone', 8] },
+  { kind: 'sack', name: 'Burlap Bartholomew', h: 1.0, lines: ['I\'m stuffed with secrets. And three old buttons. Mostly buttons.', 'This button eye was a gift. From a coat. The coat doesn\'t know.', 'If you hear rustling at night, that\'s me. Thinking.', 'My other eye is a cross. It means no. On Tuesdays it means yes.', 'I\'m a little low on stuffing. Mushroom stems would help.'], want: ['wood', 5] },
+  { kind: 'bunny', name: 'Bunbones', h: 1.0, lines: ['I\'m not scary. My face just went on a long holiday.', 'Carrots? No. I eat Ghoul Caps. And the odd rumor.', 'My ears hear everything. Even your snacks.', 'Hop. Hop. Haunt. Hop.', 'I counted my bones. I have exactly enough.'], want: ['capb', 3] },
 ];
 
 function buildCritterModel(kind) {
@@ -1094,6 +1228,51 @@ function buildCritterModel(kind) {
       for (const sx of [-1, 1]) parts.legs.push(M(new THREE.DodecahedronGeometry(0.12, 0), stone, sx * 0.16, 0.12, 0, g));
       break;
     }
+    case 'sack': { // a lumpy burlap sack tied with pink twine, one big yellow button eye and one stitched X
+      const body = new THREE.Group(); g.add(body); parts.body = body;
+      const burlap = tm(0xa8865e), ink = tm(0x2b1347);
+      const sk = M(sph(0.36, 8, 6), burlap, 0, 0.44, 0, body); sk.scale.set(1.05, 1.12, 0.95);
+      M(cyl(0.13, 0.2, 0.14, 7), burlap, 0, 0.86, 0, body);
+      M(new THREE.TorusGeometry(0.14, 0.03, 4, 8), tm(0xff6fb5), 0, 0.84, 0, body).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, t = M(cone(0.05, 0.2, 4), tm(0xe0c48a), Math.cos(a) * 0.08, 1.0, Math.sin(a) * 0.08, body); t.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+      const btn = new THREE.Group(); btn.position.set(0.12, 0.56, 0.33); btn.rotation.set(-0.1, 0.25, 0.2); body.add(btn); parts.btn = btn;
+      M(cyl(0.13, 0.13, 0.05, 8), tm(0xffd43b), 0, 0, 0, btn).rotation.x = Math.PI / 2;
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M(sph(0.022, 5, 4), ink, dx * 0.045, dy * 0.045, 0.026, btn).userData.noOutline = true;
+      for (const r of [0.78, -0.78]) { const th = M(new THREE.BoxGeometry(0.14, 0.014, 0.01), tm(0xff6fb5), 0, 0, 0.032, btn); th.rotation.z = r; th.userData.noOutline = true; }
+      for (const r of [0.8, -0.8]) { const x = M(new THREE.BoxGeometry(0.16, 0.035, 0.03), ink, -0.15, 0.58, 0.32, body); x.rotation.set(0, -0.35, r); x.userData.noOutline = true; }
+      stitches(body, -0.01, 0.34, 0.36, 0.3, 5, 0.08);
+      const patch = M(new THREE.BoxGeometry(0.16, 0.14, 0.02), tm(0xff9de2), 0.2, 0.28, 0.28, body); patch.rotation.set(0, 0.6, 0.2); patch.userData.noOutline = true;
+      parts.arms = [];
+      for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.36, 0.5, 0); body.add(a); const ar = M(cyl(0.05, 0.06, 0.22, 5), burlap, 0, -0.1, 0, a); ar.rotation.z = sx * 0.4; parts.arms.push(a); }
+      parts.legs = [];
+      for (const sx of [-1, 1]) parts.legs.push(M(sph(0.09, 6, 4), burlap, sx * 0.15, 0.07, 0.04, g));
+      break;
+    }
+    case 'bunny': { // a pale bunny with a skull for a face, long pastel ears and glowing pin-prick pupils
+      const body = new THREE.Group(); g.add(body); parts.body = body;
+      const pale = tm(0xf4eefc), ink = tm(0x2b1347);
+      const b = M(sph(0.27, 8, 6), pale, 0, 0.34, -0.04, body); b.scale.set(1, 1.05, 1.1);
+      const head = new THREE.Group(); head.position.set(0, 0.66, 0.08); body.add(head); parts.head = head;
+      const sk = M(sph(0.22, 8, 6), tm(0xfffaf0), 0, 0, 0, head); sk.scale.set(1.05, 0.95, 1);
+      for (const sx of [-1, 1]) {
+        const so = M(sph(0.065, 6, 4), ink, sx * 0.085, 0.03, 0.18, head); so.scale.set(1, 1.15, 0.5); so.userData.noOutline = true;
+        M(sph(0.018, 4, 3), bm(0xff6fd8), sx * 0.085, 0.03, 0.215, head).userData.noOutline = true;
+      }
+      const nose = M(cone(0.03, 0.05, 3), ink, 0, -0.05, 0.205, head); nose.rotation.x = Math.PI; nose.userData.noOutline = true;
+      for (let i = -1; i <= 1; i++) M(new THREE.BoxGeometry(0.03, 0.04, 0.02), tm(0xffffff), i * 0.034, -0.12, 0.19, head).userData.noOutline = true;
+      const crack = M(new THREE.BoxGeometry(0.012, 0.09, 0.01), ink, 0.13, 0.1, 0.165, head); crack.rotation.z = 0.5; crack.userData.noOutline = true;
+      parts.ears = [];
+      [[0xffb3d9, 0.2], [0xd7b8ff, -0.2]].forEach(([c, tilt], i) => {
+        const e = new THREE.Group(); e.position.set(i ? -0.08 : 0.08, 0.16, -0.02); e.rotation.z = tilt; head.add(e);
+        const o = M(sph(0.07, 6, 4), pale, 0, 0.22, 0, e); o.scale.set(0.9, 3.4, 0.45);
+        const inn = M(sph(0.045, 6, 4), tm(c), 0, 0.22, 0.026, e); inn.scale.set(0.8, 3.6, 0.3); inn.userData.noOutline = true;
+        parts.ears.push(e);
+      });
+      M(new THREE.IcosahedronGeometry(0.08, 0), tm(0xffffff), 0, 0.3, -0.33, body);
+      parts.legs = [];
+      for (const sx of [-1, 1]) { const f = M(sph(0.08, 6, 4), pale, sx * 0.13, 0.06, 0.08, g); f.scale.set(1, 0.6, 1.5); parts.legs.push(f); }
+      break;
+    }
     case 'ghost': {
       const body = new THREE.Group(); body.position.y = 0.2; g.add(body); parts.body = body;
       M(sph(0.36, 18, 12), tm(0xf2ecff), 0, 0.5, 0, body);
@@ -1115,11 +1294,15 @@ function blobShadow() {
   return () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; };
 }
 const makeShadow = blobShadow();
+const _sn = new THREE.Vector3(), _sz = new THREE.Vector3(0, 0, 1);
 function placeShadow(sh, x, y, z, size) {
   let gy = Math.floor(y);
   for (let i = 0; i < 12 && gy > 0 && !solidAt(Math.floor(x), gy - 1, Math.floor(z)); i++) gy--;
-  const dist = y - gy;
-  sh.position.set(x, gy + 0.02, z);
+  const sk = skinHeight(x, z, gy);
+  const ground = sk ? sk.h : gy, dist = Math.max(0, y - ground);
+  sh.position.set(x, ground + 0.05, z);
+  if (sk) _sn.set(-sk.gx, 1, -sk.gz).normalize(); else _sn.set(0, 1, 0);
+  sh.quaternion.setFromUnitVectors(_sz, _sn);
   const s = size * clamp(1 - dist * 0.12, 0.3, 1);
   sh.scale.set(s, s, 1);
   sh.visible = dist < 10;
@@ -1138,7 +1321,7 @@ function moveAxis(e, axis, dt) {
   const nx = axis === 'x' ? e.x + v * dt : e.x, nz = axis === 'z' ? e.z + v * dt : e.z;
   if (!collidesBox(nx, e.y, nz, e.w, e.h)) { e.x = nx; e.z = nz; return; }
   if (e.onGround && !collidesBox(nx, e.y + 1.01, nz, e.w, e.h) && !collidesBox(e.x, e.y + 1.01, e.z, e.w, e.h)) {
-    e.x = nx; e.z = nz; e.y += 1.01; e.stepUp += 1.01; return;
+    e.x = nx; e.z = nz; e.y += 1.01; e.stepUp += 1.01; e.gOff = (e.gOff || 0) - 1.01; return;
   }
   const p = axis === 'x' ? nx : nz;
   const r = v > 0 ? Math.floor(p + e.w / 2) - e.w / 2 - 1e-3 : Math.floor(p - e.w / 2) + 1 + e.w / 2 + 1e-3;
@@ -1175,7 +1358,10 @@ function spawnCritters() {
   CRITTER_TYPES.forEach((ct, i) => {
     const a = (i / CRITTER_TYPES.length) * Math.PI * 2 + r(), d = 7 + r() * 10;
     const x = clamp(SPAWN.x + Math.cos(a) * d, 3, SX - 3), z = clamp(SPAWN.z + Math.sin(a) * d, 3, SZ - 3);
-    const y = top[Math.floor(x) + SX * Math.floor(z)] + 1.2 + (ct.fly ? 2 : 0);
+    // stand on the grass, not on a mushroom cap or a cheese island above it
+    let gy = top[Math.floor(x) + SX * Math.floor(z)];
+    for (let yy = gy; yy > 0; yy--) if (getB(Math.floor(x), yy, Math.floor(z)) === B.GRASS && !opaque(Math.floor(x), yy + 1, Math.floor(z)) && !opaque(Math.floor(x), yy + 2, Math.floor(z))) { gy = yy; break; }
+    const y = gy + 1.2 + (ct.fly ? 2 : 0);
     const e = makeEntity(x, y, z, 0.7, ct.h);
     Object.assign(e, { type: i, kind: ct.kind, name: ct.name, think: 0, dir: null, say: null, sayT: 0, phase: r() * 10, id: 'c' + i });
     e.model = buildCritterModel(ct.kind); scene.add(e.model);
@@ -1188,7 +1374,7 @@ function updateCritter(c, dt) {
   const ct = CRITTER_TYPES[c.type];
   c.think -= dt;
   if (c.think <= 0) { c.think = 1.5 + Math.random() * 3; c.dir = Math.random() < 0.35 ? null : Math.random() * Math.PI * 2; }
-  const sp = ct.kind === 'snail' ? 0.7 : ct.kind === 'jelly' ? 1.4 : ct.kind === 'golem' ? 1.1 : 1.9;
+  const sp = ct.kind === 'snail' ? 0.7 : ct.kind === 'jelly' ? 1.4 : ct.kind === 'golem' ? 1.1 : ct.kind === 'sack' ? 1.2 : ct.kind === 'bunny' ? 2.3 : 1.9;
   if (c.dir !== null) { c.vx = Math.sin(c.dir) * sp; c.vz = Math.cos(c.dir) * sp; } else { c.vx = c.vz = 0; }
   // look at player when close and idle
   const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
@@ -1204,6 +1390,7 @@ function updateCritter(c, dt) {
     moveEntity(c, dt);
     if (c.blocked && c.onGround) c.vy = 8;
     if (ct.kind === 'jelly' && c.onGround && Math.random() < dt * 0.5) c.vy = 7;
+    if (ct.kind === 'bunny' && c.onGround && c.dir !== null && Math.random() < dt * 2.5) c.vy = 5.5; // hop hop haunt
   }
   if (c.dir !== null && c.blocked) c.think = 0;
   c.anim += dt * (c.dir !== null ? 8 : 2);
@@ -1212,9 +1399,10 @@ function updateCritter(c, dt) {
 }
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, t); }
 
-function animateCritter(c, t) {
+function animateCritter(c, t, dt) {
   const m = c.model, p = m.userData.parts;
-  m.position.set(c.x, c.y - c.stepUp, c.z);
+  groundOffset(c, dt, !!CRITTER_TYPES[c.type].fly);
+  m.position.set(c.x, c.y + c.gOff, c.z);
   m.rotation.y = c.rot;
   const moving = c.dir !== null;
   switch (c.kind) {
@@ -1229,6 +1417,14 @@ function animateCritter(c, t) {
       p.body.position.y = moving ? Math.abs(w) * 0.05 : 0; p.body.rotation.z = w * 0.05;
       p.arms[0].rotation.x = w * 0.5; p.arms[1].rotation.x = -w * 0.5; p.legs[0].position.z = w * 0.08; p.legs[1].position.z = -w * 0.08;
       const blink = Math.sin(t * 0.9 + c.phase) > 0.97; p.eyes.forEach((e) => { e.scale.y = blink ? 0.1 : 0.7; }); break; }
+    case 'sack': { const w = Math.sin(c.anim * 0.8);
+      p.body.rotation.z = (moving ? w * 0.14 : Math.sin(t * 1.3 + c.phase) * 0.04); p.body.position.y = moving ? Math.abs(w) * 0.06 : 0;
+      p.arms[0].rotation.x = w * 0.6; p.arms[1].rotation.x = -w * 0.6; p.legs[0].position.z = 0.04 + w * 0.07; p.legs[1].position.z = 0.04 - w * 0.07;
+      p.btn.rotation.z = 0.2 + Math.sin(t * 0.6 + c.phase) * 0.3; break; }
+    case 'bunny': { const air = !c.onGround;
+      p.body.scale.set(1, air ? 1.08 : 1 - Math.max(0, Math.sin(t * 3 + c.phase)) * 0.03, 1);
+      p.ears[0].rotation.z = 0.2 + (air ? -0.25 : Math.sin(t * 2.1 + c.phase) * 0.1); p.ears[1].rotation.z = -0.2 + (air ? 0.25 : Math.sin(t * 1.7 + c.phase) * 0.15) - 0.25;
+      p.head.rotation.z = Math.sin(t * 0.8 + c.phase) * 0.12; break; }
     case 'ghost': p.body.rotation.z = Math.sin(t * 1.5 + c.phase) * 0.1; p.skirt.forEach((s, i) => { s.position.y = 0.03 + Math.sin(t * 5 + i) * 0.04; }); break;
   }
   if (p.eye && !moving && Math.hypot(player.x - c.x, player.z - c.z) < 7) {
@@ -1240,7 +1436,7 @@ function animateCritter(c, t) {
 
 // ============================================================ particles & labels
 const PMAX = 500;
-const pMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), PMAX);
+const pMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial(), PMAX); // little gem sparks
 pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 pMesh.setColorAt(0, new THREE.Color());
 pMesh.frustumCulled = false;
@@ -2075,7 +2271,8 @@ function updatePlayer(dt) {
 
 function animatePlayer(t, dt) {
   const p = player, m = playerModel, u = m.userData;
-  m.position.set(p.x, p.y - p.stepUp, p.z);
+  groundOffset(p, dt);
+  m.position.set(p.x, p.y + p.gOff, p.z);
   m.rotation.set(0, p.rot, 0);
   const speed = Math.hypot(p.vx, p.vz);
   const walk = speed > 0.3 && p.onGround;
@@ -2130,9 +2327,11 @@ function updateSky(t) {
   starMat.opacity = na;
   const sa = (gtime - 0.25) * Math.PI * 2;
   const sunDir = new THREE.Vector3(Math.cos(sa), Math.sin(sa), 0.35).normalize();
-  sunSprite.position.copy(sunDir).multiplyScalar(380);
-  sunSprite.material.map = sunTex[Math.sin(t * 0.7) > 0.97 ? 1 : 0];
-  sunSprite.visible = sunDir.y > -0.15;
+  sunG.position.copy(sunDir).multiplyScalar(380);
+  sunG.lookAt(camera.position);
+  sunG.userData.rays.rotation.z = t * 0.05;
+  sunG.userData.eyes[1].scale.y = Math.sin(t * 0.7) > 0.97 ? 0.15 : 1.25;
+  sunG.visible = sunDir.y > -0.15;
   const moonDir = sunDir.clone().multiplyScalar(-1);
   moon.position.copy(moonDir).multiplyScalar(370);
   moon.visible = moonDir.y > -0.15;
@@ -2184,7 +2383,7 @@ function updateCamera(dt) {
     if (keys.arrowup) camPitch = clamp(camPitch + dt * 1.2, 0.05, 1.45); if (keys.arrowdown) camPitch = clamp(camPitch - dt * 1.2, 0.05, 1.45);
     if (keys.q) camYaw += dt * 2; if (keys.z) camYaw -= dt * 2;
   }
-  const tgt = new THREE.Vector3(player.x, player.y + 1.2 - player.stepUp, player.z);
+  const tgt = new THREE.Vector3(player.x, player.y + 1.2 + (player.gOff || 0), player.z);
   camTarget.lerp(tgt, Math.min(1, dt * 10));
   const dir = new THREE.Vector3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
   const hit = voxelRay(camTarget, dir, camDist, true);
@@ -2351,7 +2550,7 @@ function frame(now) {
   rebuildDirty(3);
   updateSky(clock);
   animateWorld(clock, dt);
-  for (const c of critters) animateCritter(c, clock);
+  for (const c of critters) animateCritter(c, clock, dt);
   animatePlayer(clock, dt);
   updateParticles(dt);
   updateCursor();
@@ -2378,4 +2577,8 @@ window.__mischief = { findCave: () => {
   }
   if (best) { player.x = best[0] + 0.5; player.y = best[1] + 0.01; player.z = best[2] + 0.5; player.vy = 0; camDist = 5; }
   return best;
-}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get critters() { return critters; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+}, findDeco: (k) => {
+  const out = [];
+  for (let x = 2; x < SX - 2; x++) for (let z = 2; z < SZ - 2; z++) for (let y = top[x + SX * z]; y <= top[x + SX * z] + 1; y++) if (inBounds(x, y, z) && world[I(x, y, z)] === B.DECO && decoKind(x, y, z) === k) out.push([x, y, z, Math.hypot(x - SPAWN.x, z - SPAWN.z)]);
+  return out.sort((a, b) => a[3] - b[3]).slice(0, 5);
+}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get critters() { return critters; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, showPlayer: (v) => { playerModel.visible = v; } };
