@@ -14,12 +14,12 @@ game is, how it's built, what works, what's broken or unverified, and where the 
 
 MISCHIEF is a cute, slightly creepy **3D productivity life-sim sandbox** for the browser. It mixes three things:
 
-1. **A voxel sandbox** in the spirit of Terraria and Minecraft: dig, collect materials, place blocks and build.
+1. **A block-based sandbox** in the spirit of Terraria: dig, collect materials, place blocks and build. The block grid sits under a faceted low-poly look, so it doesn't look like Minecraft.
 2. **A life-sim** in the spirit of The Sims: your character has five needs, and furniture refills them.
 3. **A productivity app:** real-life tasks, daily habits and a focus timer are the main source of coins and XP. Doing real things funds the game.
 
-The tone is whimsical and odd, with a cute-creepy art direction: pastel colors, eyeballs everywhere, stitches, button
-eyes, tiny gravestones and ghost candles.
+The tone is whimsical and odd, with a cute-creepy, low-poly art direction: faceted hills and mushrooms, glowing
+crystals, electric pastel colors, eyeballs everywhere, stitches, button eyes, tiny gravestones and ghost candles.
 
 ## 2. Development history
 
@@ -30,6 +30,7 @@ eyes, tiny gravestones and ghost candles.
 | 3 | Feedback: "Little cute creepy 3D." The art direction moved to kawaii-spooky. |
 | 4 | The 3D version was tested in a headless browser, tuned and committed (`dabe45c`). |
 | 5 | This handoff document was added. No game code changed. |
+| 6 | Feedback: "Have it low poly blocky look, like a cutesy creepy, unique art style" and "Move away from Minecraft look." The world got a faceted low-poly look (sections 5 and 10), three ecosystems, crystals, sky islands and a new critter. This pass also fixed an old bug that hid every iris and pupil, so all eyes had been rendering as blank white balls. |
 
 ## 3. How to run and build
 
@@ -62,12 +63,12 @@ Everything is in `src/main.js`, in clearly commented sections, in this order:
 | Utils | Seeded random generator (mulberry32), hash-based 2D and 3D value noise, helpers. |
 | Constants and data tables | Blocks, needs, furniture, items, crafting recipes and 24 oddities, all plain JS objects. Content is added mostly by adding rows. |
 | Renderer and scene | WebGLRenderer (sRGB output), fog, hemisphere and directional light, a player lantern point light, and a pool of 4 point lights for the nearest Glow Jars. |
-| Materials | `MeshToonMaterial` with a 3-step gradient map (cel shading). Ink outlines use the inverted-hull method: a back-face black copy, scaled for boxes, spheres and cylinders, and pushed along normals in a shader for tori and tubes. |
-| World | A 96 × 48 × 96 voxel grid in a `Uint8Array`. Generation uses fbm terrain, a flattened spawn area, noise-tunnel caves and caverns, ores (fossil sock, glitter), about 30 mushroom and lollipop trees, decoration sprouts and 7 floating cheese islands. |
-| Meshing | 6 × 6 chunks of 16 × 16 columns. Hidden faces are culled. Each vertex gets ambient occlusion, plus a soft "sky occlusion" term from the opaque blocks above, which falls off with distance so overhangs cast soft shadows and caves go dark. Each chunk has two meshes: an opaque Lambert mesh with vertex colors, and an unlit glow mesh for lamps and sparkles. Block details (cap spots, sock-ore stripes, glitter sparkles, plank seams, jack-o'-lantern faces, grass slime drips) are thin inset quads. Decoration voxels are built as small boxes. |
+| Materials | Characters and furniture use `MeshToonMaterial` with a 3-step gradient map (cel shading). Their round shapes use few segments and one normal per facet, so they share the faceted look. Terrain and scenery use flat-shaded Lambert materials with vertex colors. Ink outlines use the inverted-hull method: a back-face black copy, scaled for boxes, spheres, cylinders and polyhedra, and pushed along normals in a shader for tori and tubes. |
+| World | A 96 × 48 × 96 voxel grid in a `Uint8Array`. Generation uses fbm terrain, a flattened spawn area, noise-tunnel caves and caverns, ores (fossil sock, glitter), about 30 mushroom and lollipop trees, decoration sprouts, crystals and glow caps on cave floors, and 7 floating cheese islands. A slow noise splits the map into three ecosystems. |
+| Meshing | 6 × 6 chunks of 16 × 16 columns, each with an opaque mesh and an unlit glow mesh. **Natural blocks** (grass, dirt, stone, mushrooms, cheese, candy) are drawn as one continuous low-poly skin using a naive *surface net*: one vertex per grid cell, at the average of that cell's edge crossings plus a fixed random wobble, and one quad for each solid-to-empty boundary. Steps become faceted slopes and caps become lumpy domes. Color is set per facet (cap spots, cheese holes, sock-ore stripes, glowing glitter facets). How many neighboring cells are solid gives soft ambient occlusion, and a "sky occlusion" term from the blocks above darkens overhangs and caves. **Built blocks** (planks, candy bricks, Glow Jars) are drawn as boxes whose corners each get a fixed wobble, with inset details (plank seams, jar faces) mapped onto the wobbly faces. **Decorations** sit on the skin and are chosen per ecosystem: eyeball flowers, gravestones, glow caps, ghost candles, tentacle sprouts and faceted crystal clusters. |
 | Raycasting | A voxel DDA ray (Amanatides–Woo) picks blocks and handles camera collision. `THREE.Raycaster` picks furniture. |
-| Sky and scenery | A gradient shader dome with keyframed colors, stars, a canvas-drawn sun sprite that winks, a moon with an eye that tracks, clouds (some with eyes), a lavender "jelly sea" plane, and a ring of giant background mushrooms and hills. |
-| Characters | The gremlin and six critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
+| Sky and scenery | A gradient shader dome with keyframed colors, stars, a canvas-drawn sun sprite that winks, a moon with an eye that tracks, clouds made of faceted puffs (some with eyes), a lavender "jelly sea" plane, a ring of faceted hills and giant mushrooms merged into one mesh, and 12 bobbing sky islands with polyhedron trees and glowing crystals (one in four has an eye underneath). Each piece of scenery is merged into one or two meshes to keep draw calls low. |
+| Characters | The gremlin and seven critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
 | Physics | Axis-separated AABB collision against the voxel grid and furniture cells, gravity, jumping, and auto step-up onto 1-block ledges with visual smoothing. |
 | Camera | A third-person orbit camera (yaw, pitch, distance) that collides with terrain. Movement is relative to the camera. |
 | Particles and labels | Particles are one `InstancedMesh` of cubes (up to 500). Speech bubbles, nametags and floating numbers are HTML elements projected from 3D. |
@@ -82,11 +83,14 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 ## 6. Implemented features
 
 ### World and visuals
-- A procedural voxel island: Fizzgrass, pink Pudding Dirt, blue Jellystone, purple Grumblerock, a bedrock floor, caves, Fossil Sock ore and Glitter Veins.
-- Giant mushroom trees (red spotted caps and purple "Ghoul Caps"), some with **watcher eyeballs** that follow the player and blink.
-- Candy lollipop trees and floating Cloud Cheese islands, each topped with a Glow Jar.
+- A procedural island of rolling, faceted low-poly hills over a block grid: Fizzgrass, pink Pudding Dirt, cyan Jellystone, purple Grumblerock, a bedrock floor, caves, Fossil Sock ore and Glitter Veins.
+- Three ecosystems, each with its own grass color and decorations: **Mint Fizz Meadow** (eyeball flowers, glow caps, tentacles), **Lilac Hush** (gravestones, ghost candles) and **Crystal Glade** (crystal clusters).
+- Glowing crystal clusters in Crystal Glade and on cave floors.
+- Giant low-poly mushroom trees (red spotted caps and purple "Ghoul Caps"), some with **watcher eyeballs** that follow the player and blink.
+- Low-poly candy lollipop trees (Lollipop Candy, which drops Candy Brick) and floating Cloud Cheese islands, each topped with a Glow Jar.
+- Sky islands with polyhedron trees bob in the distance.
 - Ground decorations: eyeball flowers, tiny gravestones, glowing mushrooms, ghost candles and tentacle sprouts.
-- An 8-minute day–night cycle with pastel sky keyframes (lavender morning, mint noon, pink dusk, deep purple night).
+- An 8-minute day–night cycle with electric pastel sky keyframes (lavender morning, mint noon, pink dusk, deep purple night).
 - The gremlin's lantern lights up nights and caves. Glow Jars light their surroundings.
 
 ### Characters
@@ -101,6 +105,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
   | The Sock Goblin | Button eyes, stitched mouth | 5 socks |
   | Gloria (Upside-Down) | An upside-down snail | 6 cheese |
   | Small Grumpy Ghost | A sheet ghost, floats | 2 glitter |
+  | Pebblesworth (Very Shy) | A faceted rock golem with glowing eyes and crystals on his back. Turns away when you get close | 8 jellystone |
 
   Finishing a favor pays coins and an oddity. Up to 3 favors can be open at once.
 
@@ -152,7 +157,8 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 
 - Automated Playwright runs in headless Chromium:
   - no page errors on boot or play
-  - walking, jumping, digging and placing blocks
+  - walking, jumping and digging
+  - placing a natural block (it becomes a faceted lump) and a built block (a wonky box)
   - placing all furniture types and using the bed
   - eating food
   - opening every panel
@@ -160,7 +166,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
   - day, dusk, night and cave lighting
   - phone layout in iPhone 13 emulation with touch
   - save and reload round-trip (world, furniture, inventory and coins persist)
-- A typical frame draws about 250 draw calls and 150,000 triangles.
+- In the test views a frame draws about 80–100 draw calls and 60,000–90,000 triangles. Before the low-poly pass it was about 250 draw calls, mostly because the background scenery wasn't merged.
 
 **Not verified:**
 - Frame rate on a real GPU. Headless software rendering ran at 8–9 fps, which says nothing about real hardware.
@@ -170,7 +176,10 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 
 ## 9. Known bugs and rough edges
 
-- **The world edge is an open cut.** At the map edges you can see the side of the terrain and into caves, like a diorama. Out-of-bounds counts as an invisible wall for movement.
+- **The ground's look and its collision don't match exactly.** The low-poly skin smooths each 1-block step into a slope, but walking and collision still use the block grid. At a ledge the gremlin's feet can float or sink by up to about a third of a block.
+- **Single placed dirt or stone blocks become small faceted lumps,** not cubes. That's intended, but anyone who wants straight walls has to build with planks or candy bricks.
+- **Old saves keep cube-shaped lollipop trees.** Worlds made before the low-poly pass built them from Candy Brick, which draws as boxes. Old worlds also have no cave crystals, but they do get the new ground look.
+- **The map edge is a faceted cliff.** Out-of-bounds counts as an invisible wall for movement.
 - **Hold-to-place is fast.** Holding the mouse with a block selected places a block every 0.22 seconds, which can make accidental pillars.
 - **Critter AI is very simple.** It's random wandering, a hop when blocked, and flyers that hover. They can wander into caves or get stuck in corners.
 - **Furniture use positions are approximate.** Sitting and lying poses are placed roughly. Getting up tries the front, back and sides, and if all are blocked it puts the gremlin on top.
@@ -185,31 +194,36 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 
 ## 10. Unfinished features and planned improvements
 
-**Visual identity (the biggest open question).** The current world is a blocky voxel grid. It's cute and readable, but
-it can read as "Minecraft-style blocks". The visual references collected so far, a Pinterest board of
-"Monsters clipart", point toward:
+**Visual identity.** The first version was a blocky voxel grid that read as "Minecraft-style blocks". The visual
+references collected so far, a Pinterest board of "Monsters clipart", point toward irregular low-poly geometry,
+strange ecosystems, crystals and creepy-cute handmade creatures.
 
-- Irregular **low-poly, faceted geometry**: chunky polyhedron tree canopies sitting on floating grass-and-dirt tiles, and crystal formations (icy blue diamonds, pink and orange crystal trees) on a dark teal backdrop.
-- **Creepy-cute creatures** with handmade details:
+Done in the low-poly pass:
+
+- Natural ground is drawn as a faceted low-poly skin over the block grid. Built blocks are wonky boxes.
+- Flat-shaded, faceted characters, furniture, clouds, moon and scenery.
+- Floating sky islands with polyhedron trees and glowing crystals, as on the reference board.
+- Crystal clusters in caves and in a Crystal Glade ecosystem.
+- Three ecosystems with their own grass colors and decorations, and a punchier palette.
+- A new critter from the references: Pebblesworth, a rock golem with glowing eyes.
+- A spinning faceted gem cursor and faceted pebble hotbar icons in place of cube outlines and cube icons.
+
+Still open from the references:
+
+- More creatures:
   - a burlap creature with a big yellow button eye and stitches
   - a one-eyed purple feathered creature on a pedestal
   - a stitched green zombie-ish creature with X eyes and its tongue out
   - a pale bunny with a skull face and long pastel ears
-  - a brown rock golem with glowing eyes
   - a lava cube with glowing holes
   - a blue cube creature with tusks
   - a cake-shaped creature
   - small cute aliens and slimes
-
-**Possible ways to get there without losing the voxel gameplay:**
-
-1. Keep the voxel grid for the rules (digging, building, collision) and render it differently: jitter each block corner by a fixed seeded offset so edges go irregular, and use flat shading so faces read as facets.
-2. Replace block-built trees with **low-poly prop meshes**: icosahedron or dodecahedron canopies, and crystals as emissive octahedra, on floating tile islands.
-3. Model new creatures from faceted low-poly primitives in the same style, following the references above.
-4. Try bolder, more electric palettes per biome.
+- Ecosystems with their own blocks and creatures, not just their own colors and decorations.
+- A faceted low-poly sun to match the moon. The sun is still a flat drawn sprite.
+- Make ledges match the slopes better: snap the gremlin's feet to the skin height, or smooth step-ups.
 
 **Other planned improvements:**
-- More biomes, each with its own palette, blocks and creatures.
 - Smarter critters with schedules, homes and reactions to the time of day.
 - Music, a settings screen (volume, reduced motion) and accessibility work.
 - Save export and import, and optional cloud sync.

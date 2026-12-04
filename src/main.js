@@ -2,6 +2,7 @@
  * A cute-creepy 3D productivity life-sim sandbox. Built with three.js.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ============================================================ utils
 const $ = (s) => document.querySelector(s);
@@ -35,16 +36,16 @@ const SPAWN = { x: 48, z: 48, h: 20 };
 const SAVE_KEY = 'mischief-save-v2-3d';
 const INK = 0x2b1347;
 
-const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, STEM: 4, CAP: 5, SOCK: 6, GLITTER: 7, PLANK: 8, CHEESE: 9, BEDROCK: 10, CAPB: 11, BRICK: 12, LAMP: 13, GOO: 14, DECO: 15 };
+const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, STEM: 4, CAP: 5, SOCK: 6, GLITTER: 7, PLANK: 8, CHEESE: 9, BEDROCK: 10, CAPB: 11, BRICK: 12, LAMP: 13, GOO: 14, DECO: 15, CANDY: 16 };
 const BLOCKS = {
   [B.GRASS]:   { name: 'Fizzgrass',       hard: 0.35, drop: 'dirt',  c: 0xd98aae, top: 0x8ee6a8 },
   [B.DIRT]:    { name: 'Pudding Dirt',    hard: 0.3,  drop: 'dirt',  c: 0xd98aae },
-  [B.STONE]:   { name: 'Jellystone',      hard: 0.8,  drop: 'stone', c: 0x8fb8c9 },
-  [B.GOO]:     { name: 'Grumblerock',     hard: 1.0,  drop: 'goo',   c: 0x5b3f86 },
+  [B.STONE]:   { name: 'Jellystone',      hard: 0.8,  drop: 'stone', c: 0x6fc2da },
+  [B.GOO]:     { name: 'Grumblerock',     hard: 1.0,  drop: 'goo',   c: 0x5a34a0 },
   [B.STEM]:    { name: 'Mushroom Stem',   hard: 0.5,  drop: 'wood',  c: 0xf4ead6 },
   [B.CAP]:     { name: 'Spotted Cap',     hard: 0.3,  drop: 'cap',   c: 0xe8445f },
   [B.CAPB]:    { name: 'Ghoul Cap',       hard: 0.3,  drop: 'capb',  c: 0x8a6bff },
-  [B.SOCK]:    { name: 'Fossil Sock Ore', hard: 1.1,  drop: 'sock',  c: 0x8fb8c9 },
+  [B.SOCK]:    { name: 'Fossil Sock Ore', hard: 1.1,  drop: 'sock',  c: 0x6fc2da },
   [B.GLITTER]: { name: 'Glitter Vein',    hard: 1.4,  drop: 'glitter', c: 0x4a3270 },
   [B.PLANK]:   { name: 'Wonky Plank',     hard: 0.45, drop: 'plank', c: 0xc98b5a },
   [B.CHEESE]:  { name: 'Cloud Cheese',    hard: 0.35, drop: 'cheese', c: 0xffe08a },
@@ -52,6 +53,7 @@ const BLOCKS = {
   [B.BRICK]:   { name: 'Candy Brick',     hard: 0.7,  drop: 'brick', c: 0xff9fcf },
   [B.LAMP]:    { name: 'Glow Jar',        hard: 0.2,  drop: 'lamp',  c: 0xffc861 },
   [B.DECO]:    { name: 'Odd Sprout',      hard: 0.05, drop: null,    c: 0x8ee6a8 },
+  [B.CANDY]:   { name: 'Lollipop Candy',  hard: 0.5,  drop: 'brick', c: 0xff6fb5 },
 };
 
 const NEEDS = [
@@ -200,7 +202,8 @@ function addOutline(root, t = 0.035) {
     else if (g.type === 'CylinderGeometry' || g.type === 'ConeGeometry') {
       const r = p.radius ?? Math.max(p.radiusTop, p.radiusBottom);
       o = new THREE.Mesh(g, OUT_BASIC); o.scale.set(1 + t / Math.max(r, 0.01), 1 + 2 * t / p.height, 1 + t / Math.max(r, 0.01));
-    } else { o = new THREE.Mesh(g, OUT_PUSH); }
+    } else if (p.radius !== undefined && /hedron/.test(g.type)) { o = new THREE.Mesh(g, OUT_BASIC); o.scale.setScalar(1 + t / p.radius); }
+    else { o = new THREE.Mesh(g, OUT_PUSH); }
     o.userData.isOutline = true;
     m.add(o);
   }
@@ -208,16 +211,20 @@ function addOutline(root, t = 0.035) {
 }
 function M(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const sph = (r, ws = 16, hs = 12) => new THREE.SphereGeometry(r, ws, hs);
-const cyl = (rt, rb, h, s = 12) => new THREE.CylinderGeometry(rt, rb, h, s);
-const cone = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s);
+// low-poly everywhere: round shapes get few segments and one normal per facet, so characters, furniture and
+// sky props share the faceted look of the ground. Type and parameters are kept so addOutline still sizes the ink.
+function facet(g) { const n = g.toNonIndexed(); n.type = g.type; n.parameters = g.parameters; n.computeVertexNormals(); g.dispose(); return n; }
+const sph = (r, ws = 9, hs = 7) => facet(new THREE.SphereGeometry(r, Math.min(ws, 10), Math.min(hs, 7)));
+const cyl = (rt, rb, h, s = 8) => facet(new THREE.CylinderGeometry(rt, rb, h, Math.min(s, 9)));
+const cone = (r, h, s = 7) => facet(new THREE.ConeGeometry(r, h, Math.min(s, 8)));
 
 function eyeball(r = 0.1, iris = 0x6b3fa0) {
   const g = new THREE.Group();
   M(sph(r), tm(0xffffff), 0, 0, 0, g);
-  const ir = M(sph(r * 0.55, 12, 8), tm(iris), 0, 0, r * 0.62, g); ir.scale.z = 0.45; ir.userData.noOutline = true;
-  const pu = M(sph(r * 0.3, 10, 8), bm(0x14081f), 0, 0, r * 0.78, g); pu.scale.z = 0.4; pu.userData.noOutline = true;
-  const hl = M(sph(r * 0.12, 6, 4), bm(0xffffff), r * 0.15, r * 0.15, r * 0.9, g); hl.userData.noOutline = true;
+  // iris and pupil poke just past the white's faceted surface, so they actually show
+  const ir = M(sph(r * 0.58, 10, 7), tm(iris), 0, 0, r * 0.72, g); ir.scale.z = 0.5; ir.userData.noOutline = true;
+  const pu = M(sph(r * 0.32, 8, 6), bm(0x14081f), 0, 0, r * 0.9, g); pu.scale.z = 0.45; pu.userData.noOutline = true;
+  const hl = M(sph(r * 0.12, 6, 4), bm(0xffffff), r * 0.16, r * 0.16, r * 1.02, g); hl.userData.noOutline = true;
   g.userData.iris = ir; g.userData.pupil = pu;
   return g;
 }
@@ -315,7 +322,7 @@ function genWorld(s) {
       for (let y = gy + 1; y <= gy + hgt; y++) world[I(x, y, z)] = B.STEM;
       const cy = gy + hgt + 2;
       for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++)
-        if (dx * dx + dy * dy + dz * dz <= 5 && inBounds(x + dx, cy + dy, z + dz)) world[I(x + dx, cy + dy, z + dz)] = B.BRICK;
+        if (dx * dx + dy * dy + dz * dz <= 5 && inBounds(x + dx, cy + dy, z + dz)) world[I(x + dx, cy + dy, z + dz)] = B.CANDY;
       continue;
     }
     const big = rnd() < 0.35;
@@ -340,6 +347,16 @@ function genWorld(s) {
     if (getB(x, h, z) !== B.GRASS || getB(x, h + 1, z) !== B.AIR) continue;
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 5) continue;
     if (hash3(x, 0, z, s + 21) < 0.11) world[I(x, h + 1, z)] = B.DECO;
+  }
+  // crystals and glow caps on cave floors
+  for (let x = 1; x < SX - 1; x++) for (let z = 1; z < SZ - 1; z++) {
+    const h = H[x + SX * z];
+    for (let y = 1; y < h - 4; y++) {
+      const b = world[I(x, y, z)];
+      if (b !== B.STONE && b !== B.GOO && b !== B.DIRT) continue;
+      if (world[I(x, y + 1, z)] !== B.AIR) continue;
+      if (hash3(x, y, z, s + 22) < 0.07) world[I(x, y + 1, z)] = B.DECO;
+    }
   }
   // floating cheese islands
   for (let i = 0; i < 7; i++) {
@@ -375,13 +392,31 @@ class Buf {
     const t = diag ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
     for (const k of t) this.vert(pts[k], n, cols[k]);
   }
-  // any-winding quad; fixes order to face normal n
-  quadAny(pts, n, col) {
-    const [a, b, c] = pts;
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) pts = [pts[0], pts[3], pts[2], pts[1]];
-    this.quad(pts, n, [col, col, col, col]);
+  // triangle wound so it faces along n
+  triN(a, b, c, n, col) {
+    const cr = triNormal(a, b, c);
+    if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) [b, c] = [c, b];
+    this.vert(a, n, col); this.vert(b, n, col); this.vert(c, n, col);
+  }
+  // faceted crystal: a lopsided pointy prism, each facet shaded by a fake light so it reads on unlit (glow) material
+  gem(cx, by, cz, r, h, lx, lz, hex, sides, rot) {
+    const ring = (y, rr) => Array.from({ length: sides }, (_, i) => { const a = rot + (i / sides) * Math.PI * 2, k = y / h; return [cx + Math.cos(a) * rr + lx * k, by + y, cz + Math.sin(a) * rr + lz * k]; });
+    const r0 = ring(0, r * 0.62), r1 = ring(h * 0.68, r), tip = [cx + lx, by + h, cz + lz];
+    const ctr = [cx + lx * 0.4, by + h * 0.4, cz + lz * 0.4];
+    const base = lin(hex);
+    const face = (a, b, c) => {
+      let n = triNormal(a, b, c);
+      const m = [(a[0] + b[0] + c[0]) / 3 - ctr[0], (a[1] + b[1] + c[1]) / 3 - ctr[1], (a[2] + b[2] + c[2]) / 3 - ctr[2]];
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) { [b, c] = [c, b]; n = [-n[0], -n[1], -n[2]]; }
+      const k = 0.5 + 0.55 * Math.max(0, n[0] * 0.45 + n[1] * 0.75 + n[2] * 0.48);
+      const col = [Math.min(1, base[0] * k + 0.04), Math.min(1, base[1] * k + 0.04), Math.min(1, base[2] * k + 0.04)];
+      this.vert(a, n, col); this.vert(b, n, col); this.vert(c, n, col);
+    };
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      face(r0[i], r0[j], r1[j]); face(r0[i], r1[j], r1[i]);
+      face(r1[i], r1[j], tip);
+    }
   }
   boxAt(cx, cy, cz, sx, sy, sz, col, shadeIt = false) {
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
@@ -400,37 +435,176 @@ class Buf {
     return g;
   }
 }
+function triNormal(a, b, c) {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  return [n[0] / l, n[1] / l, n[2] / l];
+}
+// ---- the faceted look: every lattice corner gets its own fixed wobble. Neighbouring blocks share corners, so the
+// ground stays watertight, but no edge is straight and flat shading turns every quad into two hand-cut facets.
+// Collision, digging and placing still use the plain grid.
+const JXZ = 0.17, JY = 0.1;
+function jitP(X, Y, Z) {
+  return [X + (hash3(X, Y, Z, 101) - 0.5) * 2 * JXZ, Y + (hash3(X, Y, Z, 102) - 0.5) * 2 * JY, Z + (hash3(X, Y, Z, 103) - 0.5) * 2 * JXZ];
+}
+for (const f of FACES) f.uv = f.r.map((c) => [c[f.t1], c[f.t2]]);
+function clipHalf(poly, g) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], gp = g(p), gq = g(q);
+    if (gp >= 0) out.push(p);
+    if ((gp >= 0) !== (gq >= 0)) { const t = gp / (gp - gq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  }
+  return out;
+}
+// paint a small rectangle (u,v in 0..1 face space) onto a wobbly face: split it along the quad's fold so each
+// piece lies exactly on its facet, then lift it a hair along that facet's normal
+function insetW(buf, P, f, diag, u0, v0, u1, v1, col, eps = 0.01) {
+  const UV = f.uv, ia = diag ? 1 : 0, ib = diag ? 3 : 2, A = UV[ia], Bp = UV[ib];
+  const side = (p) => (Bp[0] - A[0]) * (p[1] - A[1]) - (Bp[1] - A[1]) * (p[0] - A[0]);
+  const rect = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  for (const T of diag ? [[1, 2, 3], [1, 3, 0]] : [[0, 1, 2], [0, 2, 3]]) {
+    const other = T.find((k) => k !== ia && k !== ib), sg = Math.sign(side(UV[other]));
+    const poly = clipHalf(rect, (p) => side(p) * sg);
+    if (poly.length < 3) continue;
+    const [a, b, c] = T.map((k) => UV[k]), [pa, pb, pc] = T.map((k) => P[k]);
+    let n = triNormal(pa, pb, pc); if (n[0] * f.d[0] + n[1] * f.d[1] + n[2] * f.d[2] < 0) n = [-n[0], -n[1], -n[2]];
+    const den = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    const map = (p) => {
+      const w1 = ((p[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (p[1] - a[1])) / den;
+      const w2 = ((b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1])) / den, w0 = 1 - w1 - w2;
+      return [0, 1, 2].map((i) => pa[i] * w0 + pb[i] * w1 + pc[i] * w2 + n[i] * eps);
+    };
+    const pts = poly.map(map);
+    for (let i = 1; i < pts.length - 1; i++) buf.triN(pts[0], pts[i], pts[i + 1], n, col);
+  }
+}
+// ---- three little ecosystems, by a slow noise over the map: Mint Fizz Meadow, Lilac Hush, Crystal Glade
+const BIOME_GRASS = [0x6dffae, 0xb183ff, 0x3fe3d2];
+let biomeMap = null, biomeSeed = -1;
+function biomeAt(x, z) {
+  if (biomeSeed !== seed) {
+    biomeSeed = seed; biomeMap = new Uint8Array(SX * SZ);
+    for (let xx = 0; xx < SX; xx++) for (let zz = 0; zz < SZ; zz++) {
+      const n = vnoise2(xx / 34, zz / 34, seed + 40) * 0.86 + vnoise2(xx / 11, zz / 11, seed + 41) * 0.14;
+      biomeMap[xx + SX * zz] = n < 0.43 ? 0 : n < 0.57 ? 1 : 2;
+    }
+  }
+  return biomeMap[clamp(x, 0, SX - 1) + SX * clamp(z, 0, SZ - 1)];
+}
 function caveF(x, y, z) {
   if (x < 0 || x >= SX || z < 0 || z >= SZ || y >= SY || y < 0) return 1;
   const n = above[I(x, y, z)];
   return n ? clamp(1 - n * 0.0135, 0.07, 0.92) : 1;
 }
-function inset(buf, x, y, z, f, u0, v0, u1, v1, col, eps = 0.004) {
-  const fixed = f.d[f.a] > 0 ? 1 + eps : -eps;
-  const mk = (u, v) => { const p = [x, y, z]; p[f.a] += fixed; p[f.t1] += u; p[f.t2] += v; return p; };
-  buf.quadAny([mk(u0, v0), mk(u1, v0), mk(u1, v1), mk(u0, v1)], f.d, col);
-}
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
-const opMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const opMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 const chunks = [];
 for (let cx = 0; cx < NCX; cx++) { chunks[cx] = []; for (let cz = 0; cz < NCZ; cz++) chunks[cx][cz] = { mesh: null, glow: null, dirty: true }; }
 
+// ---- terrain look: natural blocks are drawn as one continuous low-poly skin (a "surface net") laid over the
+// block grid, so steps turn into faceted slopes and caps into lumpy domes. Built blocks (planks, bricks, jars)
+// keep a chunky wonky-box look. Digging, placing and collision still use the plain grid underneath.
+const NAT = new Uint8Array(32), BOXY = new Uint8Array(32);
+for (const b of [B.GRASS, B.DIRT, B.STONE, B.STEM, B.CAP, B.SOCK, B.GLITTER, B.CHEESE, B.BEDROCK, B.CAPB, B.GOO, B.CANDY]) NAT[b] = 1;
+for (const b of [B.PLANK, B.BRICK, B.LAMP]) BOXY[b] = 1;
+function natAt(x, y, z) { if (y < 0) return 1; if (y >= SY || x < 0 || x >= SX || z < 0 || z >= SZ) return 0; return NAT[world[I(x, y, z)]]; }
+function boxyAt(x, y, z) { return inBounds(x, y, z) && BOXY[world[I(x, y, z)]] === 1; }
+let netCache = new Map();
+// the skin's vertex for the cell whose 8 corners are voxels (cx..cx+1, cy..cy+1, cz..cz+1): the average of the
+// edge crossings, plus a fixed wobble. Returns [x, y, z, solid corner count].
+function netV(cx, cy, cz) {
+  const key = (cx + 2) + 128 * ((cz + 2) + 128 * (cy + 2));
+  let v = netCache.get(key);
+  if (v) return v;
+  const c = [];
+  let n = 0;
+  for (let k = 0; k < 8; k++) { const s = natAt(cx + (k & 1), cy + ((k >> 1) & 1), cz + (k >> 2)); c.push(s); n += s; }
+  let sx = 0, sy = 0, sz = 0, m = 0;
+  for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) {
+    if (c[0 | j << 1 | k << 2] !== c[1 | j << 1 | k << 2]) { sx += cx + 1; sy += cy + j + 0.5; sz += cz + k + 0.5; m++; }
+    if (c[j | 0 | k << 2] !== c[j | 2 | k << 2]) { sx += cx + j + 0.5; sy += cy + 1; sz += cz + k + 0.5; m++; }
+    if (c[j | k << 1] !== c[j | k << 1 | 4]) { sx += cx + j + 0.5; sy += cy + k + 0.5; sz += cz + 1; m++; }
+  }
+  if (!m) { sx = cx + 1; sy = cy + 1; sz = cz + 1; m = 1; }
+  v = [sx / m + (hash3(cx, cy, cz, 201) - 0.5) * 0.26, sy / m + (hash3(cx, cy, cz, 202) - 0.5) * 0.16, sz / m + (hash3(cx, cy, cz, 203) - 0.5) * 0.26, n];
+  netCache.set(key, v);
+  return v;
+}
+// a concave corner (many solid neighbours) is darker, a convex one a touch brighter: soft AO for free
+const netAO = (n) => clamp(1 + (4 - n) * 0.085, 0.62, 1.1);
+const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+// which 4 cells surround the edge between voxel p and p+axis, in ring order
+const RING = [
+  [[0, -1, -1], [0, 0, -1], [0, 0, 0], [0, -1, 0]],
+  [[-1, 0, -1], [0, 0, -1], [0, 0, 0], [-1, 0, 0]],
+  [[-1, -1, 0], [0, -1, 0], [0, 0, 0], [-1, 0, 0]],
+];
+function natFaceColor(b, x, y, z, ax, up) {
+  const h = hash3(x * 3 + ax, y, z * 3 - ax, 77 + (up ? 1 : 0));
+  switch (b) {
+    case B.GRASS: return [BIOME_GRASS[biomeAt(x, z)], h < 0.08 ? 1.12 : 1];
+    case B.CAP: return [h < 0.24 ? 0xfff2f8 : 0xe8445f, 1];
+    case B.CAPB: return [h < 0.24 ? 0xfff2f8 : 0x8a6bff, 1];
+    case B.CHEESE: return [h < 0.22 ? 0xf2b630 : 0xffd84a, 1];
+    case B.CANDY: return [h < 0.4 ? 0xfff0f8 : 0xff6fb5, 1];
+    case B.SOCK: return [h < 0.25 ? 0xff6fb5 : h < 0.45 ? 0xffe066 : BLOCKS[b].c, 1];
+    case B.GLITTER: return [h < 0.38 ? -1 : BLOCKS[b].c, 1];
+    default: return [BLOCKS[b].c, 1];
+  }
+}
+const SPARKLE = [0xffffff, 0xffe066, 0x7bffb2, 0xff9de2, 0x8fe3ff];
+function buildNet(op, gl, x0, z0) {
+  const xs = x0 === 0 ? -1 : x0, zs = z0 === 0 ? -1 : z0;
+  for (let ax = 0; ax < 3; ax++) {
+    const e = AXES[ax], ring = RING[ax];
+    for (let y = 0; y < SY; y++) for (let z = ax === 2 ? zs : z0; z < z0 + CS; z++) for (let x = ax === 0 ? xs : x0; x < x0 + CS; x++) {
+      const sp = natAt(x, y, z), sq = natAt(x + e[0], y + e[1], z + e[2]);
+      if (sp === sq) continue;
+      const [bx, by, bz] = sp ? [x, y, z] : [x + e[0], y + e[1], z + e[2]];
+      const [ex, ey, ez] = sp ? [x + e[0], y + e[1], z + e[2]] : [x, y, z];
+      const b = by < 0 ? B.BEDROCK : world[I(bx, by, bz)];
+      const dir = sp ? 1 : -1;
+      const V = ring.map((o) => netV(x + o[0], y + o[1], z + o[2]));
+      let P = V.map((v) => [v[0], v[1], v[2]]), N = V.map((v) => v[3]);
+      const cr = triNormal(P[0], P[1], P[2]);
+      if (cr[ax] * dir < 0) { P = [P[0], P[3], P[2], P[1]]; N = [N[0], N[3], N[2], N[1]]; }
+      const nrm = [e[0] * dir, e[1] * dir, e[2] * dir];
+      const cave = caveF(ex, ey, ez);
+      const vary = 0.92 + hash3(bx, by, bz, 7) * 0.14;
+      const [hex, k] = natFaceColor(b, bx, by, bz, ax, ax === 1 && dir > 0);
+      const diag = netAO(N[0]) + netAO(N[2]) < netAO(N[1]) + netAO(N[3]) ? 0 : 1;
+      if (hex === -1) { // glitter facet: glows
+        const sc = lin(SPARKLE[Math.floor(hash3(bx, by + ax, bz, 78) * 5)]);
+        gl.quad(P, nrm, [sc, sc, sc, sc], diag);
+      } else {
+        const base = mul(lin(hex), vary * k);
+        op.quad(P, nrm, N.map((n) => mul(base, netAO(n) * cave)), diag);
+      }
+    }
+  }
+}
+
 function buildChunk(cx, cz) {
   const op = new Buf(), gl = new Buf();
   const x0 = cx * CS, z0 = cz * CS;
+  netCache = new Map();
+  buildNet(op, gl, x0, z0);
   for (let y = 0; y < SY; y++) for (let z = z0; z < z0 + CS; z++) for (let x = x0; x < x0 + CS; x++) {
     const b = world[I(x, y, z)];
     if (b === B.AIR) continue;
     if (b === B.DECO) { buildDeco(op, gl, x, y, z); continue; }
+    if (!BOXY[b]) continue; // natural blocks were drawn by the skin above
     const def = BLOCKS[b];
     const vary = 0.9 + hash3(x, y, z, 7) * 0.18;
     const base = mul(lin(def.c), vary);
     for (let fi = 0; fi < 6; fi++) {
       const f = FACES[fi];
       const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
-      if (opaque(nx, ny, nz)) continue;
+      if (boxyAt(nx, ny, nz) || (fi === 2 && natAt(nx, ny, nz))) continue;
       const cave = caveF(nx, ny, nz);
       // AO per ring corner
       const ao = [0, 0, 0, 0];
@@ -445,10 +619,12 @@ function buildChunk(cx, cz) {
         ao[k] = s1 && s2 ? 0 : 3 - (s1 + s2 + cc);
       }
       const diag = ao[0] + ao[2] > ao[1] + ao[3] ? 0 : 1;
-      const pts = f.r.map((c) => [x + c[0], y + c[1], z + c[2]]);
+      const pts = f.r.map((c) => jitP(x + c[0], y + c[1], z + c[2]));
+      const ins = (buf, u0, v0, u1, v1, col) => insetW(buf, pts, f, diag, u0, v0, u1, v1, col);
       const isGlow = b === B.LAMP;
       let fc = base;
-      if (b === B.GRASS && fi === 3) fc = mul(lin(def.top), vary);
+      const grassC = b === B.GRASS ? lin(BIOME_GRASS[biomeAt(x, z)]) : null;
+      if (b === B.GRASS && fi === 3) fc = mul(grassC, vary);
       if (b === B.BRICK && (hash3(x, y, z, fi) < 0.5)) fc = mul(lin(0xfff0f8), vary);
       if (isGlow) {
         const lc = fi === 3 ? lin(0x9a5a2a) : lin(0xffd36b);
@@ -461,34 +637,34 @@ function buildChunk(cx, cz) {
       const h = (n) => hash3(x * 3 + fi, y * 5 + n, z * 7, 31 + n);
       // decorations on faces
       if (b === B.GRASS && f.a !== 1) {
-        const g = mul(lin(def.top), vary * k);
-        inset(op, x, y, z, f, 0, 0.74, 1, 1, g);
-        for (let i = 0; i < 2; i++) if (h(i) < 0.6) { const u = 0.1 + h(i + 5) * 0.7; inset(op, x, y, z, f, u, 0.48 + h(i + 9) * 0.2, u + 0.14, 0.75, g); }
+        const g = mul(grassC, vary * k);
+        ins(op, 0, 0.74, 1, 1, g);
+        for (let i = 0; i < 2; i++) if (h(i) < 0.6) { const u = 0.1 + h(i + 5) * 0.7; ins(op, u, 0.48 + h(i + 9) * 0.2, u + 0.14, 0.75, g); }
       } else if ((b === B.CAP || b === B.CAPB) && fi !== 2) {
-        if (h(0) < 0.55) { const s = 0.25 + h(1) * 0.2, u = 0.1 + h(2) * (0.8 - s), v = 0.1 + h(3) * (0.8 - s); inset(op, x, y, z, f, u, v, u + s, v + s, mul(lin(0xfff6fb), k)); }
+        if (h(0) < 0.55) { const s = 0.25 + h(1) * 0.2, u = 0.1 + h(2) * (0.8 - s), v = 0.1 + h(3) * (0.8 - s); ins(op, u, v, u + s, v + s, mul(lin(0xfff6fb), k)); }
       } else if (b === B.SOCK) {
         for (let i = 0; i < 2; i++) {
           const col = mul(lin(i ? 0xffe066 : 0xff6fb5), k), u = 0.12 + i * 0.42 + h(i) * 0.08, v = 0.2 + h(i + 2) * 0.35;
-          inset(op, x, y, z, f, u, v + 0.12, u + 0.14, v + 0.42, col);
-          inset(op, x, y, z, f, u, v, u + 0.3, v + 0.13, col);
+          ins(op, u, v + 0.12, u + 0.14, v + 0.42, col);
+          ins(op, u, v, u + 0.3, v + 0.13, col);
         }
       } else if (b === B.GLITTER) {
-        for (let i = 0; i < 4; i++) { const u = 0.1 + h(i) * 0.7, v = 0.1 + h(i + 4) * 0.7, s = 0.1 + h(i + 8) * 0.1; inset(gl, x, y, z, f, u, v, u + s, v + s, lin(pick([0xffffff, 0xffe066, 0x7bffb2, 0xff9de2, 0x8fe3ff]))); }
+        for (let i = 0; i < 4; i++) { const u = 0.1 + h(i) * 0.7, v = 0.1 + h(i + 4) * 0.7, s = 0.1 + h(i + 8) * 0.1; ins(gl, u, v, u + s, v + s, lin([0xffffff, 0xffe066, 0x7bffb2, 0xff9de2, 0x8fe3ff][Math.floor(h(i + 12) * 5)])); }
       } else if (b === B.LAMP && f.a !== 1) {
         const dk = mul(lin(0x5a2a10), 1);
-        inset(op, x, y, z, f, 0.22, 0.55, 0.38, 0.72, dk); inset(op, x, y, z, f, 0.62, 0.55, 0.78, 0.72, dk);
-        inset(op, x, y, z, f, 0.3, 0.25, 0.7, 0.38, dk);
-        inset(op, x, y, z, f, 0.0, 0.9, 1, 1, mul(lin(0x9a5a2a), k));
+        ins(op, 0.22, 0.55, 0.38, 0.72, dk); ins(op, 0.62, 0.55, 0.78, 0.72, dk);
+        ins(op, 0.3, 0.25, 0.7, 0.38, dk);
+        ins(op, 0.0, 0.9, 1, 1, mul(lin(0x9a5a2a), k));
       } else if (b === B.PLANK) {
         const dk = mul(lin(0x8a5a3a), k * vary);
-        if (f.a === 1) { inset(op, x, y, z, f, 0, 0.32, 1, 0.37, dk); inset(op, x, y, z, f, 0, 0.65, 1, 0.7, dk); }
-        else { inset(op, x, y, z, f, 0, 0.47, 1, 0.53, dk); inset(op, x, y, z, f, 0.15 + h(1) * 0.2, 0.75, 0.22 + h(1) * 0.2, 0.82, dk); inset(op, x, y, z, f, 0.6 + h(2) * 0.2, 0.18, 0.67 + h(2) * 0.2, 0.25, dk); }
+        if (f.a === 1) { ins(op, 0, 0.32, 1, 0.37, dk); ins(op, 0, 0.65, 1, 0.7, dk); }
+        else { ins(op, 0, 0.47, 1, 0.53, dk); ins(op, 0.15 + h(1) * 0.2, 0.75, 0.22 + h(1) * 0.2, 0.82, dk); ins(op, 0.6 + h(2) * 0.2, 0.18, 0.67 + h(2) * 0.2, 0.25, dk); }
       } else if (b === B.STEM && f.a !== 1 && h(0) < 0.6) {
         const u = 0.15 + h(1) * 0.6, v = 0.1 + h(2) * 0.7;
-        inset(op, x, y, z, f, u, v, u + 0.1, v + 0.25, mul(lin(0xd9cbb0), k));
+        ins(op, u, v, u + 0.1, v + 0.25, mul(lin(0xd9cbb0), k));
       } else if (b === B.CHEESE && fi !== 2 && h(0) < 0.5) {
         const s = 0.15 + h(1) * 0.2, u = 0.1 + h(2) * 0.6, v = 0.1 + h(3) * 0.6;
-        inset(op, x, y, z, f, u, v, u + s, v + s, mul(lin(0xf2c230), k));
+        ins(op, u, v, u + s, v + s, mul(lin(0xf2c230), k));
       }
     }
   }
@@ -499,45 +675,72 @@ function buildChunk(cx, cz) {
   ch.dirty = false;
 }
 
+// which decoration a DECO block shows depends on where it is: caves grow crystals and glow caps, each ecosystem has its
+// own mix. Worked out at mesh time, so old saves get the new look too.
+const DECO_MIX = [
+  [0, 0, 2, 4, 4, 0, 5],    // Mint Fizz Meadow: eyeball flowers, glow caps, tentacles, the odd crystal
+  [1, 1, 3, 3, 0, 1, 3],    // Lilac Hush: gravestones, ghost candles
+  [5, 5, 5, 2, 4, 2, 0],    // Crystal Glade: crystals everywhere
+];
+const CRYSTAL_COLS = [[0x5ff6ff, 0xa06bff, 0x7dffcf], [0xff6fd8, 0xffa24a, 0xffe45c], [0xa06bff, 0x5ff6ff, 0xff6fd8]];
 function buildDeco(op, gl, x, y, z) {
-  const v = Math.floor(hash3(x, y, z, 11) * 5);
-  const jx = (hash3(x, y, z, 12) - 0.5) * 0.4, jz = (hash3(x, y, z, 13) - 0.5) * 0.4;
-  const cx = x + 0.5 + jx, cz = z + 0.5 + jz;
   const cave = caveF(x, y, z);
+  const hv = hash3(x, y, z, 11);
+  const v = cave < 0.4 ? (hv < 0.6 ? 5 : 2) : DECO_MIX[biomeAt(x, z)][Math.floor(hv * 7)];
+  // sit on the ground skin (or the wonky box) below: average the four corners under this spot
+  let ax = 0, ay = 0, az = 0;
+  const onBox = boxyAt(x, y - 1, z);
+  for (const [dx, dz] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const q = onBox ? jitP(x + dx, y, z + dz) : netV(x - 1 + dx, y - 1, z - 1 + dz); ax += q[0]; ay += q[1]; az += q[2]; }
+  ax /= 4; ay /= 4; az /= 4;
+  const jx = (hash3(x, y, z, 12) - 0.5) * 0.3, jz = (hash3(x, y, z, 13) - 0.5) * 0.3;
+  const cx = ax + jx, cz = az + jz, by = ay - 0.04;
   const C = (hex) => mul(lin(hex), cave);
   const stalk = C(0x4fb37f);
   switch (v) {
     case 0: { // eyeball flower
-      op.boxAt(cx, y + 0.25, cz, 0.07, 0.5, 0.07, stalk);
-      op.boxAt(cx, y + 0.62, cz, 0.28, 0.28, 0.28, C(0xffffff));
+      op.boxAt(cx, by + 0.25, cz, 0.07, 0.5, 0.07, stalk);
+      op.boxAt(cx, by + 0.62, cz, 0.28, 0.28, 0.28, C(0xffffff));
       const side = Math.floor(hash3(x, y, z, 14) * 4);
       const [px, pz] = [[0, 0.145], [0.145, 0], [0, -0.145], [-0.145, 0]][side];
-      op.boxAt(cx + px, y + 0.63, cz + pz, px ? 0.02 : 0.13, 0.13, pz ? 0.02 : 0.13, C(0x6b3fa0));
-      op.boxAt(cx + px * 1.05, y + 0.63, cz + pz * 1.05, px ? 0.02 : 0.06, 0.06, pz ? 0.02 : 0.06, C(0x14081f));
-      op.boxAt(cx - 0.1, y + 0.32, cz, 0.16, 0.04, 0.08, stalk);
+      op.boxAt(cx + px, by + 0.63, cz + pz, px ? 0.02 : 0.13, 0.13, pz ? 0.02 : 0.13, C(0x6b3fa0));
+      op.boxAt(cx + px * 1.05, by + 0.63, cz + pz * 1.05, px ? 0.02 : 0.06, 0.06, pz ? 0.02 : 0.06, C(0x14081f));
+      op.boxAt(cx - 0.1, by + 0.32, cz, 0.16, 0.04, 0.08, stalk);
       break;
     }
     case 1: { // tiny gravestone
-      op.boxAt(cx, y + 0.22, cz, 0.36, 0.44, 0.12, C(0xb8b0d0), true);
-      op.boxAt(cx, y + 0.46, cz, 0.26, 0.06, 0.12, C(0xb8b0d0), true);
-      op.boxAt(cx, y + 0.28, cz + 0.065, 0.04, 0.18, 0.01, C(0x6b5a8a));
-      op.boxAt(cx, y + 0.32, cz + 0.065, 0.14, 0.04, 0.01, C(0x6b5a8a));
+      op.boxAt(cx, by + 0.22, cz, 0.36, 0.44, 0.12, C(0xb8b0d0), true);
+      op.boxAt(cx, by + 0.46, cz, 0.26, 0.06, 0.12, C(0xb8b0d0), true);
+      op.boxAt(cx, by + 0.28, cz + 0.065, 0.04, 0.18, 0.01, C(0x6b5a8a));
+      op.boxAt(cx, by + 0.32, cz + 0.065, 0.14, 0.04, 0.01, C(0x6b5a8a));
       break;
     }
     case 2: { // glowing mushroom
-      op.boxAt(cx, y + 0.15, cz, 0.08, 0.3, 0.08, C(0xf4ead6));
-      gl.boxAt(cx, y + 0.34, cz, 0.32, 0.12, 0.32, lin(pick([0x7bffb2, 0xff9de2, 0x8fe3ff])), true);
+      op.boxAt(cx, by + 0.15, cz, 0.08, 0.3, 0.08, C(0xf4ead6));
+      gl.boxAt(cx, by + 0.34, cz, 0.32, 0.12, 0.32, lin([0x7bffb2, 0xff9de2, 0x8fe3ff][Math.floor(hash3(x, y, z, 17) * 3)]), true);
       break;
     }
     case 3: { // ghost candle
-      op.boxAt(cx, y + 0.17, cz, 0.14, 0.34, 0.14, C(0xfff6ea));
-      op.boxAt(cx + 0.05, y + 0.25, cz, 0.06, 0.12, 0.16, C(0xfff6ea));
-      gl.boxAt(cx, y + 0.42, cz, 0.07, 0.11, 0.07, lin(0xffc861));
+      op.boxAt(cx, by + 0.17, cz, 0.14, 0.34, 0.14, C(0xfff6ea));
+      op.boxAt(cx + 0.05, by + 0.25, cz, 0.06, 0.12, 0.16, C(0xfff6ea));
+      gl.boxAt(cx, by + 0.42, cz, 0.07, 0.11, 0.07, lin(0xffc861));
+      break;
+    }
+    case 5: { // crystal cluster: 3-5 lopsided glowing gems
+      const pal = CRYSTAL_COLS[cave < 0.4 ? Math.floor(hash3(x, y, z, 15) * 3) : biomeAt(x, z) === 2 ? 0 : Math.floor(hash3(x, y, z, 15) * 3)];
+      const n = 3 + Math.floor(hash3(x, y, z, 16) * 3);
+      for (let i = 0; i < n; i++) {
+        const h = (k) => hash3(x * 7 + i, y, z * 5 - i, 40 + k);
+        const big = i === 0;
+        const a = h(0) * Math.PI * 2, d = big ? 0 : 0.12 + h(1) * 0.14;
+        const ht = big ? 0.55 + h(2) * 0.4 : 0.22 + h(2) * 0.3, r = big ? 0.12 : 0.06 + h(3) * 0.05;
+        const lean = big ? 0.06 : 0.12 + h(4) * 0.1;
+        gl.gem(cx + Math.cos(a) * d, by, cz + Math.sin(a) * d, r, ht, Math.cos(a) * lean, Math.sin(a) * lean, pal[i % pal.length], 5 + (i % 2), h(5) * 3);
+      }
       break;
     }
     default: { // tentacle sprout
-      for (let i = 0; i < 5; i++) op.boxAt(cx + Math.sin(i * 1.3) * 0.06 * i, y + 0.06 + i * 0.11, cz, 0.12 - i * 0.015, 0.12, 0.12 - i * 0.015, C(i % 2 ? 0x9b6bff : 0xb98aff));
-      op.boxAt(cx + Math.sin(6.5) * 0.3, y + 0.62, cz, 0.08, 0.08, 0.08, C(0xff9de2));
+      for (let i = 0; i < 5; i++) op.boxAt(cx + Math.sin(i * 1.3) * 0.06 * i, by + 0.06 + i * 0.11, cz, 0.12 - i * 0.015, 0.12, 0.12 - i * 0.015, C(i % 2 ? 0x9b6bff : 0xb98aff));
+      op.boxAt(cx + Math.sin(6.5) * 0.3, by + 0.62, cz, 0.08, 0.08, 0.08, C(0xff9de2));
     }
   }
 }
@@ -630,40 +833,120 @@ const moonEye = new THREE.Group(); moonEye.position.z = 18; moon.add(moonEye);
   const pu = M(sph(3.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x14081f, fog: false }), 0, 0, 6.5, ir); pu.scale.z = 0.4; }
 moon.traverse((o) => { o.renderOrder = -9; });
 
+// ---- low-poly helpers for scenery: wobble shared corners, flatten, tint each facet a little differently
+const lpMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const _lq = new THREE.Quaternion(), _le = new THREE.Euler();
+function mat4(x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _lq.setFromEuler(_le.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+}
+function lp(geo, hex, { jit = 0, sd = 1, vary = 0.12, m = null } = {}) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  geo.dispose();
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  if (m) g.applyMatrix4(m);
+  const p = g.attributes.position;
+  if (jit) for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), kx = Math.round(x * 50), ky = Math.round(y * 50), kz = Math.round(z * 50);
+    p.setXYZ(i, x + (hash3(kx, ky, kz, sd) - 0.5) * 2 * jit, y + (hash3(kx, ky, kz, sd + 1) - 0.5) * 2 * jit, z + (hash3(kx, ky, kz, sd + 2) - 0.5) * 2 * jit);
+  }
+  const c = new THREE.Color(hex), col = new Float32Array(p.count * 3);
+  for (let t = 0; t < p.count; t += 3) {
+    const k = 1 - vary / 2 + hash3(t, sd, 7, 9) * vary;
+    for (let j = 0; j < 3; j++) col.set([c.r * k, c.g * k, c.b * k], (t + j) * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+function lpMesh(parts, material = lpMat) { const g = mergeGeometries(parts); parts.forEach((q) => q.dispose()); g.computeVertexNormals(); g.computeBoundingSphere(); return new THREE.Mesh(g, material); }
+
 const scenery = new THREE.Group(); scene.add(scenery);
+const floaters = [];
+// sky islands skip the fog so they stay crisp against the sky
+const islandMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false });
+const islandGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+const CANOPY = [0xff5fa2, 0xffb03a, 0x5ff6ff, 0xb6ff5f, 0xa06bff, 0xff6f61, 0x7dffcf];
+const ISLAND_DIRT = [0xe67cb4, 0xb07ad8, 0xd9708f];
 function buildScenery() {
+  scenery.clear(); floaters.length = 0; bgEyes.length = 0;
   const r = mulberry32(seed + 5);
-  const sea = M(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: 0xb79be0 }), SX / 2, 9.2, SZ / 2, scenery);
+  const sea = M(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: 0xa88cf5 }), SX / 2, 9.2, SZ / 2, scenery);
   sea.rotation.x = -Math.PI / 2;
+  // a ring of faceted hills and giant mushrooms, merged into one mesh
+  const ring = [];
   for (let i = 0; i < 46; i++) {
     const a = (i / 46) * Math.PI * 2 + r() * 0.1, d = 80 + r() * 110;
     const x = SX / 2 + Math.cos(a) * d, z = SZ / 2 + Math.sin(a) * d;
     if (i % 2) {
-      const hh = 15 + r() * 40, rr = 1.5 + r() * 3, cr = rr * (3 + r() * 2);
-      const g = new THREE.Group(); g.position.set(x, 9, z); g.rotation.z = (r() - 0.5) * 0.3; scenery.add(g);
-      M(cyl(rr * 0.8, rr, hh, 10), tm(0xf4ead6), 0, hh / 2, 0, g);
-      const capCol = pick([0xe8445f, 0x8a6bff, 0xff9fcf, 0x7be3c4]);
-      M(new THREE.SphereGeometry(cr, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), tm(capCol), 0, hh, 0, g).scale.y = 0.6;
-      for (let s = 0; s < 6; s++) { const t = r() * Math.PI * 2, p = 0.3 + r() * 0.5; M(sph(cr * 0.14, 8, 6), tm(0xffffff), Math.cos(t) * Math.sin(p) * cr * 0.98, hh + Math.cos(p) * cr * 0.6, Math.sin(t) * Math.sin(p) * cr * 0.98, g); }
-      if (r() < 0.45) { const e = eyeball(cr * 0.35); e.position.set(0, hh - cr * 0.05, 0); e.userData.bg = true; g.add(e); g.userData.eye = e; bgEyes.push(e); }
+      const hh = 15 + r() * 40, rr = 1.5 + r() * 3, cr = rr * (3 + r() * 2), tilt = (r() - 0.5) * 0.3;
+      const base = mat4(x, 9, z, 1, 1, 1, 0, 0, tilt);
+      const at = (lx, ly, lz, sx = 1, sy = 1, sz = 1, rx = 0) => base.clone().multiply(mat4(lx, ly, lz, sx, sy, sz, rx));
+      ring.push(lp(cyl(rr * 0.8, rr, hh, 6, 4), 0xf4ead6, { jit: rr * 0.12, sd: i, m: at(0, hh / 2, 0) }));
+      const capCol = pick([0xe8445f, 0x8a6bff, 0xff5fa2, 0x3fe3d2, 0xffb03a]);
+      ring.push(lp(new THREE.SphereGeometry(cr, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2), capCol, { m: at(0, hh, 0, 1, 0.6, 1) }));
+      ring.push(lp(new THREE.CircleGeometry(cr * 0.99, 9), 0xf6dcec, { m: at(0, hh + 0.05, 0, 1, 1, 1, Math.PI / 2) }));
+      for (let s = 0; s < 6; s++) { const t = r() * Math.PI * 2, p = 0.3 + r() * 0.5; ring.push(lp(new THREE.IcosahedronGeometry(cr * 0.14, 0), 0xffffff, { m: at(Math.cos(t) * Math.sin(p) * cr * 0.98, hh + Math.cos(p) * cr * 0.6, Math.sin(t) * Math.sin(p) * cr * 0.98) })); }
+      if (r() < 0.45) {
+        const eg = new THREE.Group(); eg.position.set(x, 9, z); eg.rotation.z = tilt; scenery.add(eg);
+        const e = eyeball(cr * 0.35); e.position.set(0, hh - cr * 0.05, 0); e.userData.bg = true; eg.add(e); bgEyes.push(e);
+      }
     } else {
       const rad = 18 + r() * 30;
-      M(sph(rad, 20, 12), tm(pick([0xc79bff, 0xff9fcf, 0x8ee6b8, 0xa6c8ff])), x, 9 - rad * 0.45, z, scenery);
+      ring.push(lp(new THREE.IcosahedronGeometry(rad, 1), pick([0xb68cff, 0xff8fc8, 0x6fe3b8, 0x8fb4ff]), { jit: rad * 0.07, sd: 50 + i, m: mat4(x, 9 - rad * 0.45, z, 1, 0.8, 1) }));
     }
   }
+  scenery.add(lpMesh(ring));
+  for (let i = 0; i < 12; i++) buildIsland(r, i);
+}
+// floating sky islands: a grassy tile on a pointy rock root, with polyhedron trees and a glowing crystal
+function buildIsland(r, i) {
+  const a = (i / 12) * Math.PI * 2 + r() * 0.4, d = 62 + r() * 38;
+  const x = SX / 2 + Math.cos(a) * d, z = SZ / 2 + Math.sin(a) * d, y = 30 + r() * 26;
+  const R = 2.6 + r() * 3.6, sides = r() < 0.5 ? 6 : 8, sd = 300 + i * 17, bi = i % 3;
+  const parts = [], glow = [];
+  parts.push(lp(cyl(R, R * 0.95, 0.7, sides, 1), BIOME_GRASS[bi], { jit: R * 0.05, sd }));
+  parts.push(lp(cyl(R * 0.95, R * 0.78, 1.0, sides, 1), ISLAND_DIRT[bi], { jit: R * 0.05, sd, m: mat4(0, -0.85, 0) }));
+  parts.push(lp(cone(R * 0.78, R * 1.5, sides, 3), 0x8a6bb0, { jit: R * 0.07, sd, m: mat4(0, -1.35 - R * 0.75, 0, 1, 1, 1, Math.PI) }));
+  const nt = 1 + Math.floor(r() * 3);
+  for (let k = 0; k < nt; k++) {
+    const ang = r() * Math.PI * 2, dd = nt === 1 ? 0 : R * (0.25 + r() * 0.35);
+    const px = Math.cos(ang) * dd, pz = Math.sin(ang) * dd, th = 1.4 + r() * 2.2, cr = 0.8 + r() * 1.0;
+    parts.push(lp(cyl(0.16, 0.26, th, 5), pick([0xf4ead6, 0x9a6a8a]), { m: mat4(px, 0.35 + th / 2, pz) }));
+    const cc = pick(CANOPY);
+    parts.push(lp(new THREE.IcosahedronGeometry(cr, 0), cc, { jit: cr * 0.12, sd: sd + k, vary: 0.2, m: mat4(px, 0.35 + th + cr * 0.55, pz, 1, 1.15, 1, 0, r() * 3) }));
+    if (r() < 0.5) parts.push(lp(new THREE.IcosahedronGeometry(cr * 0.55, 0), cc, { vary: 0.2, m: mat4(px + cr * 0.3, 0.35 + th + cr * 1.5, pz, 1, 1, 1, 0, r() * 3) }));
+  }
+  if (r() < 0.75) {
+    const cx = (r() - 0.5) * R, cz = (r() - 0.5) * R, h = 0.5 + r() * 0.6;
+    glow.push(lp(new THREE.OctahedronGeometry(h, 0), pick([0x5ff6ff, 0xff6fd8, 0xa06bff, 0xffe45c]), { vary: 0.45, m: mat4(cx, 0.35 + h * 1.4, cz, 0.55, 1.8, 0.55, 0, r(), (r() - 0.5) * 0.5) }));
+  }
+  const g = new THREE.Group(); g.position.set(x, y, z); scenery.add(g);
+  g.add(lpMesh(parts, islandMat));
+  if (glow.length) g.add(lpMesh(glow, islandGlowMat));
+  if (i % 4 === 1) { // this one watches you from underneath
+    const dx = SX / 2 - x, dz = SZ / 2 - z, l = Math.hypot(dx, dz);
+    const e = eyeball(R * 0.26); e.position.set(dx / l * R * 0.5, -1.35 - R * 0.42, dz / l * R * 0.5); g.add(e); bgEyes.push(e);
+  }
+  floaters.push({ g, y, ph: r() * 6, sp: 0.25 + r() * 0.3 });
 }
 const bgEyes = [];
 
 const clouds = [];
+const cloudMat = new THREE.MeshToonMaterial({ color: 0xfdf8ff, gradientMap: gradTex });
 function makeClouds() {
   for (let i = 0; i < 18; i++) {
     const g = new THREE.Group();
-    const n = 4 + Math.floor(Math.random() * 3);
-    for (let j = 0; j < n; j++) M(sph(2 + Math.random() * 1.6, 12, 10), tm(0xfdf8ff), j * 2.4 - n * 1.2, Math.random() * 1.2, Math.random() * 1.5, g);
-    if (Math.random() < 0.4) { const e1 = eyeball(0.5); e1.position.set(-0.8, 0.6, 2.4); g.add(e1); const e2 = eyeball(0.5); e2.position.set(0.8, 0.6, 2.4); g.add(e2); g.userData.eyes = [e1, e2]; }
+    const n = 4 + Math.floor(Math.random() * 3), puffs = [], inks = [];
+    for (let j = 0; j < n; j++) {
+      const rad = 2 + Math.random() * 1.6, px = j * 2.4 - n * 1.2, py = Math.random() * 1.2, pz = Math.random() * 1.5, rot = Math.random() * 3;
+      puffs.push(new THREE.IcosahedronGeometry(rad, 1).applyMatrix4(mat4(px, py, pz, 1, 0.85, 1, 0, rot)));
+      inks.push(new THREE.IcosahedronGeometry(rad + 0.09, 1).applyMatrix4(mat4(px, py, pz, 1, 0.85, 1, 0, rot)));
+    }
+    const pg = mergeGeometries(puffs); pg.computeVertexNormals(); // non-indexed, so this gives one normal per facet
+    g.add(new THREE.Mesh(pg, cloudMat));
+    g.add(new THREE.Mesh(mergeGeometries(inks), OUT_BASIC));
+    if (Math.random() < 0.4) { const e1 = eyeball(0.5); e1.position.set(-0.8, 0.6, 2.4); g.add(e1); const e2 = eyeball(0.5); e2.position.set(0.8, 0.6, 2.4); g.add(e2); g.userData.eyes = [e1, e2]; addOutline(e1, 0.06); addOutline(e2, 0.06); }
     g.position.set(Math.random() * 220 - 60, 52 + Math.random() * 14, Math.random() * 220 - 60);
     g.userData.v = 0.6 + Math.random() * 0.8;
-    addOutline(g, 0.08);
     scene.add(g); clouds.push(g);
   }
 }
@@ -674,7 +957,7 @@ function buildEyes() {
   eyeGroup.clear();
   for (const e of eyes) {
     const g = eyeball(e.big ? 0.42 : 0.32, pick([0x6b3fa0, 0xc0367a, 0x2a9d8f]));
-    g.position.set(e.x + 0.5 + e.nx * 0.55, e.y + 0.45, e.z + 0.5 + e.nz * 0.55);
+    g.position.set(e.x + 0.5 + e.nx * 0.38, e.y + 0.4, e.z + 0.5 + e.nz * 0.38);
     addOutline(g, 0.03);
     g.userData.src = e; g.userData.blink = Math.random() * 5;
     eyeGroup.add(g);
@@ -728,6 +1011,7 @@ const CRITTER_TYPES = [
   { kind: 'sock', name: 'The Sock Goblin', h: 1.0, lines: ['Your laundry is missing a sock? Couldn\'t be me.', 'My eyes are buttons. I sewed them myself. Proud.', 'I have 4,000 socks and zero feet.', 'Pairs are a construct.'], want: ['sock', 5] },
   { kind: 'snail', name: 'Gloria (Upside-Down)', h: 0.9, lines: ['Everything looks normal from here.', 'I\'m in no rush. I\'ve never been in a rush. I was born slow.', 'The sky is a floor if you\'re brave.', 'Hello down there. Or up. Whatever.'], want: ['cheese', 6] },
   { kind: 'ghost', name: 'Small Grumpy Ghost', h: 1.0, lines: ['Boo. That\'s it. That\'s the whole thing.', 'I haunt this field. Recreationally.', 'Hmph. Fine. You can be spooky too.', 'I used to be a bedsheet. Now I\'m a bedsheet with feelings.'], want: ['glitter', 2], fly: true },
+  { kind: 'golem', name: 'Pebblesworth (Very Shy)', h: 1.1, lines: ['Oh! You saw me. I was being a rock.', 'The crystals on my back are feelings. They leaked out.', 'I am four thousand years old and still nervous at parties.', 'Please don\'t look directly at me. Or do. No. Yes. Oh no.', 'I collect jellystone. It reminds me of my cousins.'], want: ['stone', 8] },
 ];
 
 function buildCritterModel(kind) {
@@ -791,6 +1075,23 @@ function buildCritterModel(kind) {
       shell.rotation.y = Math.PI / 2;
       for (const dz of [-0.06, 0.06]) { const st = M(cyl(0.02, 0.02, 0.3, 5), tm(0xffd166), -0.42, -0.08, dz, inv2); st.rotation.z = -0.4; const e = eyeball(0.06, 0x6b3fa0); e.position.set(-0.48, -0.24, dz); e.rotation.y = -Math.PI / 2; inv2.add(e); }
       inv2.rotation.y = Math.PI / 2;
+      break;
+    }
+    case 'golem': {
+      const body = new THREE.Group(); g.add(body); parts.body = body;
+      const stone = tm(0x9a7fa6), moss = tm(0x6dffae);
+      const torso = M(new THREE.IcosahedronGeometry(0.36, 0), stone, 0, 0.52, 0, body); torso.scale.set(1.1, 0.95, 0.9); torso.rotation.y = 0.4;
+      M(new THREE.IcosahedronGeometry(0.23, 0), stone, 0, 0.95, 0.03, body).rotation.set(0.3, 0.8, 0);
+      parts.eyes = [];
+      for (const sx of [-1, 1]) { const e = M(new THREE.OctahedronGeometry(0.06, 0), bm(0x5ff6ff), sx * 0.09, 0.98, 0.23, body); e.scale.set(1, 0.7, 0.5); e.userData.noOutline = true; parts.eyes.push(e); }
+      for (const [x, y, z, r, c, tx, tz] of [[0, 0.8, -0.27, 0.11, 0x5ff6ff, -0.5, 0], [0.17, 0.7, -0.24, 0.08, 0xff6fd8, -0.4, -0.4], [-0.16, 0.66, -0.25, 0.075, 0xa06bff, -0.6, 0.4]]) {
+        const cr = M(new THREE.OctahedronGeometry(r, 0), bm(c), x, y, z, body); cr.scale.y = 2.3; cr.rotation.set(tx, 0, tz); cr.userData.noOutline = true;
+      }
+      M(new THREE.IcosahedronGeometry(0.07, 0), moss, 0.07, 1.16, 0, body); M(new THREE.IcosahedronGeometry(0.05, 0), moss, -0.04, 1.15, 0.06, body);
+      parts.arms = [];
+      for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.42, 0.66, 0); body.add(a); M(new THREE.DodecahedronGeometry(0.12, 0), stone, 0, -0.2, 0, a); parts.arms.push(a); }
+      parts.legs = [];
+      for (const sx of [-1, 1]) parts.legs.push(M(new THREE.DodecahedronGeometry(0.12, 0), stone, sx * 0.16, 0.12, 0, g));
       break;
     }
     case 'ghost': {
@@ -887,11 +1188,12 @@ function updateCritter(c, dt) {
   const ct = CRITTER_TYPES[c.type];
   c.think -= dt;
   if (c.think <= 0) { c.think = 1.5 + Math.random() * 3; c.dir = Math.random() < 0.35 ? null : Math.random() * Math.PI * 2; }
-  const sp = ct.kind === 'snail' ? 0.7 : ct.kind === 'jelly' ? 1.4 : 1.9;
+  const sp = ct.kind === 'snail' ? 0.7 : ct.kind === 'jelly' ? 1.4 : ct.kind === 'golem' ? 1.1 : 1.9;
   if (c.dir !== null) { c.vx = Math.sin(c.dir) * sp; c.vz = Math.cos(c.dir) * sp; } else { c.vx = c.vz = 0; }
   // look at player when close and idle
   const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
-  const targetRot = c.dir !== null ? c.dir : (d < 6 ? Math.atan2(dx, dz) : c.rot);
+  const shy = ct.kind === 'golem' && d < 3.2; // Pebblesworth turns away when you get close
+  const targetRot = c.dir !== null ? c.dir : shy ? Math.atan2(-dx, -dz) : (d < 6 ? Math.atan2(dx, dz) : c.rot);
   c.rot = angLerp(c.rot, targetRot, dt * 5);
   if (ct.fly) {
     c.phase += dt;
@@ -923,6 +1225,10 @@ function animateCritter(c, t) {
     case 'moth': p.wings[0].rotation.y = Math.sin(t * 18) * 0.7; p.wings[1].rotation.y = -Math.sin(t * 18) * 0.7; p.body.rotation.x = 0.15; break;
     case 'sock': p.body.position.y = c.onGround ? Math.abs(Math.sin(c.anim * 0.8)) * 0.15 : 0.1; p.body.rotation.z = Math.sin(c.anim) * 0.1; break;
     case 'snail': p.body.position.y = Math.sin(t * 2 + c.phase) * 0.03; break;
+    case 'golem': { const w = Math.sin(c.anim * 0.7);
+      p.body.position.y = moving ? Math.abs(w) * 0.05 : 0; p.body.rotation.z = w * 0.05;
+      p.arms[0].rotation.x = w * 0.5; p.arms[1].rotation.x = -w * 0.5; p.legs[0].position.z = w * 0.08; p.legs[1].position.z = -w * 0.08;
+      const blink = Math.sin(t * 0.9 + c.phase) > 0.97; p.eyes.forEach((e) => { e.scale.y = blink ? 0.1 : 0.7; }); break; }
     case 'ghost': p.body.rotation.z = Math.sin(t * 1.5 + c.phase) * 0.1; p.skirt.forEach((s, i) => { s.position.y = 0.03 + Math.sin(t * 5 + i) * 0.04; }); break;
   }
   if (p.eye && !moving && Math.hypot(player.x - c.x, player.z - c.z) < 7) {
@@ -1053,15 +1359,34 @@ function blockIcon(bid) {
   if (iconCache[bid]) return iconCache[bid];
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const def = BLOCKS[bid];
-  const topC = def.top ?? (bid === B.LAMP ? 0x9a5a2a : def.c), side = bid === B.LAMP ? 0xffd36b : def.c;
-  const T = [[32, 6], [58, 19], [32, 32], [6, 19]], L = [[6, 19], [32, 32], [32, 60], [6, 47]], R = [[32, 32], [58, 19], [58, 47], [32, 60]];
-  const poly = (pts, fill) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#2b1347'; g.stroke(); };
-  poly(T, hexCss(topC)); poly(L, hexCss(side, 0.82)); poly(R, hexCss(side, 0.68));
-  g.fillStyle = '#fff';
-  if (bid === B.CAP || bid === B.CAPB) { g.beginPath(); g.arc(26, 18, 4, 0, 7); g.arc(40, 22, 3, 0, 7); g.arc(15, 38, 3.5, 0, 7); g.arc(45, 42, 4, 0, 7); g.fill(); }
-  if (bid === B.LAMP) { g.fillStyle = '#5a2a10'; g.fillRect(12, 34, 5, 5); g.fillRect(22, 38, 5, 5); g.fillRect(14, 46, 12, 3); g.fillRect(38, 38, 5, 5); g.fillRect(48, 34, 5, 5); }
-  if (bid === B.BRICK) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 30); g.lineTo(28, 50); g.moveTo(36, 50); g.lineTo(54, 30); g.stroke(); }
-  if (bid === B.CHEESE) { g.fillStyle = '#f2c230'; g.beginPath(); g.arc(30, 18, 4, 0, 7); g.arc(16, 40, 3, 0, 7); g.arc(46, 38, 3.5, 0, 7); g.fill(); }
+  const poly = (pts, fill, lw = 2.5) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillStyle = fill; g.fill(); if (lw) { g.lineWidth = lw; g.strokeStyle = '#2b1347'; g.stroke(); } };
+  if (BOXY[bid]) { // built blocks: a slightly lopsided box
+    const topC = bid === B.LAMP ? 0x9a5a2a : def.c, side = bid === B.LAMP ? 0xffd36b : def.c;
+    const T = [[33, 6], [58, 18], [31, 31], [7, 20]], L = [[7, 20], [31, 31], [32, 59], [6, 46]], R = [[31, 31], [58, 18], [57, 46], [32, 59]];
+    poly(T, hexCss(topC)); poly(L, hexCss(side, 0.82)); poly(R, hexCss(side, 0.68));
+    if (bid === B.LAMP) { g.fillStyle = '#5a2a10'; g.fillRect(12, 34, 5, 5); g.fillRect(22, 38, 5, 5); g.fillRect(14, 46, 12, 3); g.fillRect(38, 38, 5, 5); g.fillRect(48, 34, 5, 5); }
+    if (bid === B.BRICK) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 30); g.lineTo(28, 50); g.moveTo(36, 50); g.lineTo(54, 30); g.stroke(); }
+    if (bid === B.PLANK) { g.strokeStyle = '#8a5a3a'; g.lineWidth = 2; g.beginPath(); g.moveTo(9, 33); g.lineTo(30, 45); g.moveTo(34, 45); g.lineTo(55, 32); g.stroke(); }
+  } else { // natural blocks: a chunky faceted pebble, lit from the top left
+    const P = [[30, 4], [52, 12], [60, 34], [48, 57], [22, 60], [5, 42], [9, 16]], C = [28, 30];
+    const facets = [];
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], q = P[(i + 1) % P.length];
+      const mx = (p[0] + q[0]) / 2 - 32, my = (p[1] + q[1]) / 2 - 32;
+      const k = 1.08 - Math.max(0, (mx + my) / 70) * 0.55;
+      facets.push([[C, p, q], k]);
+    }
+    const top = bid === B.GRASS ? BIOME_GRASS[0] : def.c;
+    for (const [pts, k] of facets) poly(pts, hexCss(top, k), 0);
+    g.lineWidth = 1; g.strokeStyle = 'rgba(43,19,71,0.35)';
+    for (const p of P) { g.beginPath(); g.moveTo(...C); g.lineTo(...p); g.stroke(); }
+    g.beginPath(); g.moveTo(...P[0]); for (const p of P.slice(1)) g.lineTo(...p); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#2b1347'; g.stroke();
+    const dots = (col, pts) => { g.fillStyle = col; for (const [x, y, r] of pts) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.fill(); } };
+    if (bid === B.CAP || bid === B.CAPB) dots('#fff', [[24, 18, 5], [42, 24, 4], [17, 40, 4], [40, 44, 5]]);
+    if (bid === B.CHEESE) dots('#f2b630', [[30, 18, 5], [17, 40, 4], [45, 38, 4]]);
+    if (bid === B.SOCK) dots('#ff6fb5', [[22, 22, 5], [40, 40, 5]]);
+    if (bid === B.GLITTER) dots('#fff7a8', [[22, 20, 4], [40, 26, 3], [30, 44, 4], [47, 44, 3]]);
+  }
   const url = c.toDataURL();
   iconCache[bid] = url;
   return url;
@@ -1778,8 +2103,8 @@ function animatePlayer(t, dt) {
 
 // ============================================================ day / night
 const SKY = [
-  [0.00, 0x1a0f33, 0x3b2160], [0.20, 0x2a1858, 0x7a3a8a], [0.25, 0x6b4aa0, 0xff9ec7], [0.32, 0xb9a6ff, 0xffd9ec],
-  [0.5, 0x9ec4ff, 0xe9fff4], [0.66, 0xb9a6ff, 0xffe2c4], [0.75, 0x6b3fa0, 0xff8fb0], [0.81, 0x2a1650, 0x6a3a8a], [1.0, 0x1a0f33, 0x3b2160],
+  [0.00, 0x140a3c, 0x3a1674], [0.20, 0x26116c, 0x8a2f9a], [0.25, 0x6a3fd0, 0xff86c4], [0.32, 0xa98cff, 0xffcde8],
+  [0.5, 0x82b6ff, 0xdcfff2], [0.66, 0xa98cff, 0xffd6b4], [0.75, 0x7a2fd0, 0xff74a6], [0.81, 0x2a1268, 0x7a2f9a], [1.0, 0x140a3c, 0x3a1674],
 ];
 const _ca = new THREE.Color(), _cb = new THREE.Color();
 function skyAt(t) {
@@ -1845,6 +2170,10 @@ const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeome
 scene.add(selBox);
 const crack = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.4, depthWrite: false }));
 scene.add(crack);
+const gemCursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.66, 0)), new THREE.LineBasicMaterial({ color: 0xffffff }));
+scene.add(gemCursor);
+const gemCrack = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.4, depthWrite: false }));
+scene.add(gemCrack);
 const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x7bffb2, transparent: true, opacity: 0.35, depthWrite: false }));
 const ghostEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff }));
 ghost.add(ghostEdges); scene.add(ghost);
@@ -1891,7 +2220,7 @@ function update(dt, t) {
 
 function updateCursor() {
   const it = ITEMS[hotbarItems[selected]];
-  selBox.visible = false; crack.visible = false; ghost.visible = false;
+  selBox.visible = false; crack.visible = false; ghost.visible = false; gemCursor.visible = false; gemCrack.visible = false;
   if (uiOpen || !running || !target) return;
   if (it.kind === 'furn') {
     const g = furnGhostPos();
@@ -1911,13 +2240,19 @@ function updateCursor() {
     return;
   }
   const ok = inReach(target.x, target.y, target.z);
-  selBox.visible = true; selBox.scale.set(1, 1, 1);
-  if (it.kind === 'block' && target.b !== B.DECO) selBox.position.set(target.x + target.n[0] + 0.5, target.y + target.n[1] + 0.5, target.z + target.n[2] + 0.5);
-  else selBox.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
-  selBox.material.color.set(ok ? 0xffffff : 0xff4d6d);
+  const placing = it.kind === 'block' && target.b !== B.DECO;
+  const boxLook = placing ? BOXY[it.block] : BOXY[target.b];
+  const cur = boxLook ? selBox : gemCursor;
+  cur.visible = true; cur.scale.setScalar(1);
+  if (placing) cur.position.set(target.x + target.n[0] + 0.5, target.y + target.n[1] + 0.5, target.z + target.n[2] + 0.5);
+  else cur.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
+  cur.material.color.set(ok ? 0xffffff : 0xff4d6d);
+  gemCursor.rotation.y += 0.015; gemCursor.rotation.x = 0.3;
   if (mining && mining.tx === target.x && mining.ty === target.y && mining.tz === target.z) {
-    crack.visible = true; crack.scale.setScalar(1); crack.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
-    crack.material.opacity = 0.15 + mining.prog * 0.5;
+    const ck = BOXY[target.b] ? crack : gemCrack;
+    ck.visible = true; ck.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
+    ck.material.opacity = 0.15 + mining.prog * 0.5;
+    if (ck === crack) ck.scale.setScalar(1); else { ck.scale.setScalar(0.5 + mining.prog * 0.6); ck.rotation.copy(gemCursor.rotation); }
   }
 }
 
@@ -1931,6 +2266,7 @@ function animateWorld(t, dt) {
     e.userData.blink -= dt; if (e.userData.blink < 0) e.userData.blink = 2 + Math.random() * 6;
     e.scale.y = e.userData.blink < 0.12 ? 0.1 : 1;
   }
+  for (const f of floaters) f.g.position.y = f.y + Math.sin(t * f.sp + f.ph) * 0.7;
   for (const e of bgEyes) e.lookAt(head);
   for (const c of clouds) {
     c.position.x += c.userData.v * dt;
@@ -2042,4 +2378,4 @@ window.__mischief = { findCave: () => {
   }
   if (best) { player.x = best[0] + 0.5; player.y = best[1] + 0.01; player.z = best[2] + 0.5; player.vy = 0; camDist = 5; }
   return best;
-}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get critters() { return critters; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };

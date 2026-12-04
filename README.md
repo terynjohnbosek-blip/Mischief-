@@ -1,11 +1,11 @@
 # MISCHIEF — A Wobbly Little Life
 
 A cute, slightly creepy **3D productivity life-sim sandbox** for the browser. You play a small one-eyed gremlin
-with a button eye, a stitched belly and a top hat (the hat also has an eye). You live in the Wobbleverse, a voxel
-world of pudding dirt, jellystone, glitter veins, giant mushrooms that watch you, tiny gravestones, ghost candles,
-floating cloud cheese and critters with opinions.
+with a button eye, a stitched belly and a top hat (the hat also has an eye). You live in the Wobbleverse, a faceted
+low-poly world of pudding dirt, jellystone, glitter veins, glowing crystals, giant mushrooms that watch you, tiny
+gravestones, ghost candles, floating cloud cheese, drifting sky islands and critters with opinions.
 
-Dig and build in 3D like a voxel sandbox. Look after your gremlin's needs like a life-sim. Power it all by
+Dig and build in 3D on a block grid hidden under a low-poly skin. Look after your gremlin's needs like a life-sim. Power it all by
 **getting real-life stuff done**.
 
 ## Play
@@ -38,7 +38,7 @@ npm run build   # or: npm run watch
 - **Needs:** 🍩 Snack · 💤 Snooze · 😂 Giggles · 🫧 Bubbles · 🌀 Weirdness. Furniture restores them: the Cozy
   Noodle Coffin, Toaster Fridge (it has teeth), Giggle Box, Bubble Tub (the duck watches) and Weird-o-tron.
 - **Critters:** Teapot Tim (one huge eye), Sir Wobbles (a jelly cube with an eyeball roommate), Mustache Moth (six
-  eyes), The Sock Goblin (button eyes), Gloria (Upside-Down) and a Small Grumpy Ghost. Talk to them with **E**.
+  eyes), The Sock Goblin (button eyes), Gloria (Upside-Down), a Small Grumpy Ghost and Pebblesworth (a very shy crystal rock golem). Talk to them with **E**.
   Some ask favors and pay you in oddities.
 - **🎒 Oddities (O):** collect all 24, from "A Jar of Tuesday" to the "Clock That Runs on Gossip".
 - **Day and night:** a winking sun by day, a moon with one big eye by night. Glow Jars and your gremlin's lantern
