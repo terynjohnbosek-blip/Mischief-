@@ -24,7 +24,11 @@ canvas#game { display: block; width: 100vw; height: 100vh; cursor: crosshair; to
 #menubar button:nth-child(2) { background: #7bffb2; }
 #menubar button:nth-child(3) { background: #ff9de2; }
 #menubar button:nth-child(4) { background: #8fe3ff; }
-#menubar button:nth-child(5) { background: #d7b8ff; }
+#menubar button[data-panel="mut"] { background: #5ff6ff; position: relative; }
+#menubar button[data-panel="help"] { background: #d7b8ff; }
+#menubar .badge { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #ff5fb7; border: 2px solid #2b1347; color: #fff; font-style: normal; font-size: 12px; font-weight: 700; line-height: 16px; display: none; animation: bob 1.2s ease-in-out infinite; }
+#menubar .badge.on { display: block; }
+@keyframes bob { 50% { transform: translateY(-3px) rotate(8deg); } }
 #menubar button:hover { transform: translate(-1px,-1px) rotate(-4deg); }
 
 #hotbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; background: #2b1347cc; padding: 6px; border-radius: 16px; max-width: 96vw; overflow-x: auto; }
@@ -147,3 +151,32 @@ button.small { font-size: 12px; padding: 3px 8px; border: 2px solid #2b1347; bor
   #interact { bottom: 220px; }
   #touch { bottom: 74px; }
 }
+
+/* ---- mutation tree ---- */
+.panel.wide { width: min(940px, 96vw); }
+#mutpts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; font-weight: 600; }
+#mutpts .pts { background: #2b1347; color: #5ff6ff; border-radius: 12px; padding: 4px 12px; font-size: 18px; }
+#mutpts .pts.zero { color: #b8a5d6; }
+#mutpts small { color: #7a5a9a; }
+.mutwrap { display: flex; gap: 12px; align-items: stretch; }
+#muttree { flex: 1 1 0; min-width: 0; background: radial-gradient(ellipse at 50% 100%, #3c1d63 0%, #241040 60%, #1a0b30 100%); border: 3px solid #2b1347; border-radius: 16px; box-shadow: 4px 4px 0 #2b1347; }
+#muttree .node { cursor: pointer; }
+#muttree .node:hover .gem { filter: brightness(1.15); }
+#muttree .node.avail .gem { animation: gempulse 1.1s ease-in-out infinite; }
+#muttree .node .sel { fill: none; stroke: #fffbe8; stroke-width: 2.5; stroke-dasharray: 6 5; animation: spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
+#muttree text { font-family: Fredoka, sans-serif; pointer-events: none; }
+@keyframes gempulse { 50% { filter: brightness(1.35) drop-shadow(0 0 6px #fff); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+#mutinfo { flex: 0 0 230px; background: #fff; border: 3px solid #2b1347; border-radius: 16px; padding: 12px; box-shadow: 4px 4px 0 #2b1347; display: flex; flex-direction: column; gap: 6px; }
+#mutinfo .big { font-size: 40px; line-height: 1; }
+#mutinfo h3 { margin: 0; }
+#mutinfo .br { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+#mutinfo .rank { font-size: 13px; color: #7a5a9a; }
+#mutinfo .look { font-style: italic; color: #7a5a9a; font-size: 13px; }
+#mutinfo .why { font-size: 12px; color: #c0367a; font-weight: 600; }
+#mutinfo .grow { margin-top: auto; font-size: 18px; padding: 8px; border: 3px solid #2b1347; border-radius: 12px; background: #5ff6ff; box-shadow: 3px 3px 0 #2b1347; cursor: pointer; font-weight: 700; }
+#mutinfo .grow:disabled { background: #ddd; color: #888; cursor: default; box-shadow: none; }
+#mutinfo .respec { align-self: flex-start; }
+@media (max-width: 720px) { .mutwrap { flex-direction: column; } #mutinfo { flex-basis: auto; } }
+#muttree .peek { animation: peek 5s steps(1) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes peek { 0%, 92% { transform: scaleY(1); } 93%, 96% { transform: scaleY(0.1); } }

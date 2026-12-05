@@ -128,8 +128,43 @@ const ODDITIES = [
   ['🕯️', 'Candle That Lights Itself (Rudely)'],
 ];
 
+// ============================================================ the Mutation Tree (skill tree)
+// Points: one per level, plus one for every 4 different oddities found. Each node shows up on the gremlin's body.
+const MUT_BRANCHES = [
+  { id: 'claw', name: 'Crystal Claw', color: '#5ff6ff', blurb: 'digging & loot' },
+  { id: 'moth', name: 'Moth Soul', color: '#ff6fd8', blurb: 'hops, glides & sight' },
+  { id: 'rot', name: 'Cozy Rot', color: '#7bffb2', blurb: 'needs, coins & friends' },
+];
+const MUTATIONS = [
+  { id: 'sharp', br: 0, col: 0, tier: 0, ic: '⛏️', name: 'Sharp Wiggle', max: 3, cost: 1, req: [], desc: (r) => `Dig ${20 * r}% faster.`, look: 'The Wiggle Pick wiggles with intent.' },
+  { id: 'lucky', br: 0, col: -1, tier: 1, ic: '🍀', name: 'Lucky Crumbs', max: 2, cost: 1, req: ['sharp'], desc: (r) => `${15 * r}% chance a dug block drops a bonus copy.`, look: 'A faint smell of four-leaf clover.' },
+  { id: 'arms', br: 0, col: 1, tier: 1, ic: '💪', name: 'Noodle Arms', max: 1, cost: 1, req: ['sharp'], desc: () => 'Reach 2 blocks further.', look: 'Your arms get long and bendy.' },
+  { id: 'spikes', br: 0, col: -1, tier: 2, ic: '💎', name: 'Crystal Spine', max: 1, cost: 1, req: ['lucky'], desc: () => 'Fossil Socks and Raw Glitter drop double. Glitter veins hide oddities 3× as often.', look: 'Glowing crystals sprout along your back.' },
+  { id: 'tremor', br: 0, col: 0, tier: 3, ic: '🌋', name: 'Tremor Hiccup', max: 1, cost: 2, req: ['arms', 'spikes'], desc: () => 'Every 4th block you break, you hiccup a shockwave that breaks up to 6 natural blocks around it.', look: 'Three pebbles orbit you, waiting.' },
+  { id: 'bouncy', br: 1, col: 0, tier: 0, ic: '🦘', name: 'Bouncy Bones', max: 2, cost: 1, req: [], desc: (r) => `Walk ${8 * r}% faster and jump a little higher.`, look: 'Springs where your ankles used to be.' },
+  { id: 'double', br: 1, col: -1, tier: 1, ic: '⤴️', name: 'Double Hop', max: 1, cost: 1, req: ['bouncy'], desc: () => 'Press Space again in mid-air to hop off nothing.', look: 'A puff of glitter under every second hop.' },
+  { id: 'scurry', br: 1, col: 1, tier: 1, ic: '💨', name: 'Scurry Legs', max: 1, cost: 1, req: ['bouncy'], desc: () => 'Hold Shift while walking to scurry 60% faster.', look: 'Little dust clouds when you scurry.' },
+  { id: 'wings', br: 1, col: -1, tier: 2, ic: '🦋', name: 'Moth Wings', max: 1, cost: 1, req: ['double'], desc: () => 'Hold Space while falling to glide.', look: 'Dusty moth wings, with eyes on them.' },
+  { id: 'third', br: 1, col: 0, tier: 3, ic: '👁️', name: 'Third Eye', max: 1, cost: 2, req: ['wings', 'scurry'], desc: () => 'See in the dark, and sense buried socks and glitter through the ground nearby.', look: 'A third eye opens on your forehead.' },
+  { id: 'snug', br: 2, col: 0, tier: 0, ic: '🛌', name: 'Snug Bones', max: 3, cost: 1, req: [], desc: (r) => `Needs drain ${10 * r}% slower.`, look: 'You feel like a warm sock.' },
+  { id: 'whisper', br: 2, col: -1, tier: 1, ic: '🪑', name: 'Furniture Whisperer', max: 2, cost: 1, req: ['snug'], desc: (r) => `Furniture refills needs ${30 * r}% faster.`, look: 'Chairs sigh happily when you sit.' },
+  { id: 'haggle', br: 2, col: 1, tier: 1, ic: '🧐', name: 'Haggle Goblin', max: 2, cost: 1, req: ['snug'], desc: (r) => `Workshop coin prices ${15 * r}% lower.`, look: 'A gold monocle over your button eye.' },
+  { id: 'charm', br: 2, col: -1, tier: 2, ic: '💌', name: 'Critter Charm', max: 1, cost: 1, req: ['whisper'], desc: () => 'Critters ask for favors twice as often and pay 50% more.', look: 'A tiny heart floats above your hat.' },
+  { id: 'grin', br: 2, col: 0, tier: 3, ic: '😁', name: 'Golden Grin', max: 1, cost: 2, req: ['charm', 'haggle'], desc: () => 'Your mood bonus never drops below ×1.00, and real-life tasks pay 25% more.', look: 'Your fang turns to gold.' },
+];
+const MUT_BY = Object.fromEntries(MUTATIONS.map((m) => [m.id, m]));
+// Featherwick the Oracle hands out one omen per real day
+const OMENS = [
+  { id: 'dig', ic: '🪱', text: 'The worms are nervous today.', fx: 'Dig 25% faster today.' },
+  { id: 'coin', ic: '🪙', text: 'Coins smell like you today.', fx: 'Real-life tasks pay 15% more today.' },
+  { id: 'snug', ic: '🧦', text: 'Your bones are extra snug today.', fx: 'Needs drain 25% slower today.' },
+  { id: 'hop', ic: '🌙', text: 'The ground is bouncy today.', fx: 'You jump higher today.' },
+  { id: 'luck', ic: '🍀', text: 'Crumbs are falling upward today.', fx: '+20% bonus-drop chance today.' },
+];
+
 // ============================================================ state
 let world, top, above, seed;
+let muts = {}, omen = null, tremorN = 0, shake = 0;
 let player, critters = [], furniture = [], eyes = [];
 let inv = {}, coins = 0, xp = 0, level = 1, needs = {}, oddities = {};
 let tasks = [], habits = [], requests = [];
@@ -143,6 +178,23 @@ let hudDirty = true, hotbarDirty = true;
 let furnRot = 0;
 const furnCells = new Set();
 let lampSet = new Set();
+
+const mr = (id) => muts[id] || 0;
+const omenIs = (id) => !!omen && omen.day === todayStr() && omen.id === id;
+const oddFound = () => ODDITIES.filter(([, n]) => oddities[n]).length;
+function mutSpent() { let t = 0; for (const m of MUTATIONS) t += mr(m.id) * m.cost; return t; }
+const mutTotal = () => level + Math.floor(oddFound() / 4);
+const mutPoints = () => mutTotal() - mutSpent();
+const mutReqMet = (m) => m.req.every((r) => mr(r) > 0);
+const canMutate = (m) => mr(m.id) < m.max && mutReqMet(m) && mutPoints() >= m.cost;
+const digMult = () => (1 + 0.2 * mr('sharp')) * (omenIs('dig') ? 1.25 : 1);
+const luckChance = () => 0.15 * mr('lucky') + (omenIs('luck') ? 0.2 : 0);
+const reach = () => REACH + 2 * mr('arms');
+const speedMult = () => 1 + 0.08 * mr('bouncy');
+const jumpMult = () => 1 + 0.05 * mr('bouncy') + (omenIs('hop') ? 0.08 : 0);
+const drainMult = () => (1 - 0.1 * mr('snug')) * (omenIs('snug') ? 0.75 : 1);
+const furnMult = () => 1 + 0.3 * mr('whisper');
+const priceOf = (r) => Math.ceil(r.coins * (1 - 0.15 * mr('haggle')));
 
 // ============================================================ renderer / scene
 const canvas = $('#game');
@@ -1116,7 +1168,7 @@ function buildPlayerModel() {
   const hatEye = eyeball(0.06, 0xc0367a); hatEye.position.set(0, 0.24, 0.19); hat.add(hatEye);
   M(sph(0.05, 8, 6), tm(0x7bffb2), 0.14, 0.32, 0.1, hat);
   const armR = new THREE.Group(); armR.position.set(0.38, 0.88, 0); body.add(armR);
-  M(cyl(0.055, 0.06, 0.34, 8), purple, 0, -0.15, 0, armR).rotation.z = 0.2;
+  const limbR = M(cyl(0.055, 0.06, 0.34, 8), purple, 0, -0.15, 0, armR); limbR.rotation.z = 0.2;
   const tool = new THREE.Group(); tool.position.set(0.04, -0.32, 0.05); armR.add(tool);
   { // the Wiggle Pick: a wavy handle, a crescent of two crystal prongs and a little eye that watches you dig
     const pk = new THREE.Group(); pk.position.set(0, 0.15, 0.1); pk.rotation.x = 1.2; tool.add(pk);
@@ -1130,10 +1182,75 @@ function buildPlayerModel() {
   const held = M(box(0.22, 0.22, 0.22), tm(0xffffff), 0, -0.05, 0.12, armR); held.visible = false;
   const heldEmoji = null;
   const armL = new THREE.Group(); armL.position.set(-0.38, 0.88, 0); body.add(armL);
-  M(cyl(0.055, 0.06, 0.34, 8), purple, 0, -0.15, 0, armL).rotation.z = -0.2;
+  const limbL = M(cyl(0.055, 0.06, 0.34, 8), purple, 0, -0.15, 0, armL); limbL.rotation.z = -0.2;
+  // ---- mutations: every part is grown here, hidden, and switched on by applyMutationLooks()
+  const mut = {};
+  mut.spikes = new THREE.Group(); body.add(mut.spikes);
+  for (const [x, y, z, s, c] of [[0, 1.08, -0.4, 1.15, 0x34d0ff], [0.2, 0.9, -0.42, 0.9, 0x9b5bff], [-0.19, 0.93, -0.42, 1.0, 0x34d0ff], [0.03, 0.7, -0.46, 0.85, 0x9b5bff], [-0.24, 0.68, -0.38, 0.7, 0x5ff6ff], [0.27, 0.66, -0.36, 0.6, 0x5ff6ff]]) {
+    const cr = M(cone(0.085 * s, 0.36 * s, 5), tm(c, { emissive: c, emissiveIntensity: 0.18 }), x, y, z, mut.spikes); cr.rotation.set(-1.05, 0, -x * 2.0);
+  }
+  mut.pebbles = new THREE.Group(); mut.pebbles.position.y = 0.95; g.add(mut.pebbles);
+  mut.pebbleMats = [];
+  for (let i = 0; i < 3; i++) {
+    const pm = new THREE.MeshToonMaterial({ color: 0x6b5a80, gradientMap: gradTex, emissive: 0xff8a3d, emissiveIntensity: 0 }); mut.pebbleMats.push(pm);
+    const pb = M(new THREE.IcosahedronGeometry(0.075, 0), pm, Math.cos(i * 2.094) * 0.72, 0, Math.sin(i * 2.094) * 0.72, mut.pebbles); pb.rotation.set(i, i * 2, 0);
+  }
+  mut.springs = [];
+  for (const leg of legs) {
+    const pts = Array.from({ length: 25 }, (_, i) => new THREE.Vector3(Math.cos(i * 0.9) * 0.1, -0.3 + i * 0.008, Math.sin(i * 0.9) * 0.1));
+    const sp = M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.016, 4, false), tm(0xff9de2), 0, 0, 0, leg); sp.userData.noOutline = true; mut.springs.push(sp);
+  }
+  mut.wings = new THREE.Group(); mut.wings.position.set(0, 1.0, -0.34); body.add(mut.wings);
+  mut.wingL = []; // one pivot per side
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.02); wingShape.bezierCurveTo(0.2, 0.32, 0.5, 0.42, 0.62, 0.26); wingShape.bezierCurveTo(0.68, 0.12, 0.5, 0.02, 0.36, 0.0);
+  wingShape.bezierCurveTo(0.5, -0.08, 0.5, -0.32, 0.32, -0.36); wingShape.bezierCurveTo(0.16, -0.36, 0.06, -0.16, 0, -0.04); wingShape.closePath();
+  const wingGeo = new THREE.ShapeGeometry(wingShape, 6);
+  const wingMat = tm(0xe6c8ee, { side: THREE.DoubleSide }), rimMat = bm(0x6b3f8f, { side: THREE.DoubleSide });
+  for (const sx of [1, -1]) {
+    const piv = new THREE.Group(); piv.scale.set(sx * 0.85, 0.85, 0.85); mut.wings.add(piv); mut.wingL.push(piv);
+    const rim = M(wingGeo, rimMat, -0.012, 0, 0, piv); rim.scale.setScalar(1.07); rim.userData.noOutline = true; // the dark rim sits between the two faces
+    for (const zz of [0.004, -0.004]) {
+      M(wingGeo, wingMat, 0, 0, zz, piv).userData.noOutline = true;
+      const k = Math.sign(zz); // an eye spot and a smudge on each face of the wing
+      M(new THREE.CircleGeometry(0.1, 10), bm(0x6b3f8f, { side: THREE.DoubleSide }), 0.38, 0.2, zz + k * 0.002, piv).userData.noOutline = true;
+      M(new THREE.CircleGeometry(0.075, 10), bm(0xfffbe8, { side: THREE.DoubleSide }), 0.38, 0.2, zz + k * 0.004, piv).userData.noOutline = true;
+      M(new THREE.CircleGeometry(0.045, 10), bm(0xc0367a, { side: THREE.DoubleSide }), 0.385, 0.2, zz + k * 0.006, piv).userData.noOutline = true;
+      M(new THREE.CircleGeometry(0.022, 8), bm(0x14081f, { side: THREE.DoubleSide }), 0.39, 0.2, zz + k * 0.008, piv).userData.noOutline = true;
+      M(new THREE.CircleGeometry(0.055, 8), bm(0xb48cff, { side: THREE.DoubleSide }), 0.27, -0.2, zz + k * 0.002, piv).userData.noOutline = true;
+    }
+  }
+  mut.third = eyeball(0.075, 0xff5fb7); mut.third.position.set(0.0, 1.16, 0.27); mut.third.rotation.x = -0.35; body.add(mut.third);
+  mut.monocle = new THREE.Group(); body.add(mut.monocle);
+  M(new THREE.TorusGeometry(0.105, 0.016, 5, 14), tm(0xffd166), -0.16, 1.02, 0.39, mut.monocle).userData.noOutline = true;
+  const glass = M(new THREE.CircleGeometry(0.1, 12), bm(0xcff6ff, { transparent: true, opacity: 0.35 }), -0.16, 1.02, 0.392, mut.monocle); glass.userData.noOutline = true;
+  const chain = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.25, 0.97, 0.37), new THREE.Vector3(-0.31, 0.86, 0.33), new THREE.Vector3(-0.3, 0.74, 0.3)]);
+  M(new THREE.TubeGeometry(chain, 8, 0.008, 3, false), tm(0xffd166), 0, 0, 0, mut.monocle).userData.noOutline = true;
+  const heart = new THREE.Shape(); heart.moveTo(0, -0.1); heart.bezierCurveTo(-0.16, 0.0, -0.12, 0.13, 0, 0.06); heart.bezierCurveTo(0.12, 0.13, 0.16, 0.0, 0, -0.1);
+  const heartGeo = new THREE.ExtrudeGeometry(heart, { depth: 0.04, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 5 }); heartGeo.center();
+  mut.heart = M(heartGeo, tm(0xff5fb7, { emissive: 0xff5fb7, emissiveIntensity: 0.3 }), 0, 1.95, 0, body); mut.heart.userData.noOutline = true;
+  const hull = M(heartGeo, OUT_BASIC, 0, 0, 0, mut.heart); hull.scale.set(1.2, 1.2, 1.6); hull.userData.isOutline = true; // a clean inverted-hull ink line
+  mut.fang = fang; mut.fangWhite = fang.material; mut.fangGold = tm(0xffd166, { emissive: 0xffb000, emissiveIntensity: 0.4 });
+  mut.limbs = [limbR, limbL];
   addOutline(g);
-  g.userData = { legs, body, eyeR, armR, armL, tool, held, hat, hatEye, heldEmoji };
+  g.userData = { legs, body, eyeR, armR, armL, tool, held, hat, hatEye, heldEmoji, mut };
   return g;
+}
+
+function applyMutationLooks() {
+  if (!playerModel) return;
+  const u = playerModel.userData, m = u.mut;
+  m.spikes.visible = !!mr('spikes');
+  m.pebbles.visible = !!mr('tremor');
+  for (const sp of m.springs) sp.visible = !!mr('bouncy');
+  m.wings.visible = !!mr('wings');
+  m.third.visible = !!mr('third');
+  m.monocle.visible = !!mr('haggle');
+  m.heart.visible = !!mr('charm');
+  m.fang.material = mr('grin') ? m.fangGold : m.fangWhite;
+  const L = mr('arms') ? 1.5 : 1; // noodle arms: longer limbs, the pick held further out
+  for (const l of m.limbs) { l.scale.y = L; l.position.y = -0.15 * L; }
+  u.tool.position.y = -0.32 - 0.17 * (L - 1) * 2;
 }
 
 const CRITTER_TYPES = [
@@ -1146,6 +1263,7 @@ const CRITTER_TYPES = [
   { kind: 'golem', name: 'Pebblesworth (Very Shy)', h: 1.1, lines: ['Oh! You saw me. I was being a rock.', 'The crystals on my back are feelings. They leaked out.', 'I am four thousand years old and still nervous at parties.', 'Please don\'t look directly at me. Or do. No. Yes. Oh no.', 'I collect jellystone. It reminds me of my cousins.'], want: ['stone', 8] },
   { kind: 'sack', name: 'Burlap Bartholomew', h: 1.0, lines: ['I\'m stuffed with secrets. And three old buttons. Mostly buttons.', 'This button eye was a gift. From a coat. The coat doesn\'t know.', 'If you hear rustling at night, that\'s me. Thinking.', 'My other eye is a cross. It means no. On Tuesdays it means yes.', 'I\'m a little low on stuffing. Mushroom stems would help.'], want: ['wood', 5] },
   { kind: 'bunny', name: 'Bunbones', h: 1.0, lines: ['I\'m not scary. My face just went on a long holiday.', 'Carrots? No. I eat Ghoul Caps. And the odd rumor.', 'My ears hear everything. Even your snacks.', 'Hop. Hop. Haunt. Hop.', 'I counted my bones. I have exactly enough.'], want: ['capb', 3] },
+  { kind: 'oracle', name: 'Featherwick the Oracle', h: 1.2, still: true, oracle: true, lines: ['I have seen tomorrow. It has a sock in it.', 'Ask me for an omen. One a day. Omens are expensive to grow.', 'My one eye sees all three futures. Two of them are soup.', 'Hoo. Hoo. (That is oracle for hello.)', 'Something stirs beneath the cheese.'], want: ['goo', 6] },
 ];
 
 function buildCritterModel(kind) {
@@ -1273,6 +1391,28 @@ function buildCritterModel(kind) {
       for (const sx of [-1, 1]) { const f = M(sph(0.08, 6, 4), pale, sx * 0.13, 0.06, 0.08, g); f.scale.set(1, 0.6, 1.5); parts.legs.push(f); }
       break;
     }
+    case 'oracle': { // a one-eyed feather owl perched on a crooked stone plinth, a little crystal orbiting it
+      const stone = tm(0x8a7d99);
+      const col = M(cyl(0.2, 0.26, 0.45, 6), stone, 0, 0.225, 0, g); col.rotation.y = 0.3;
+      M(cyl(0.28, 0.27, 0.07, 6), tm(0x6b5a80), 0, 0.48, 0, g).rotation.y = 0.1;
+      for (const [x, z] of [[0.17, 0.12], [-0.1, 0.2], [-0.2, -0.1]]) M(sph(0.06, 5, 4), tm(0x7bffb2), x, 0.52, z, g).scale.y = 0.5;
+      const body = new THREE.Group(); body.position.y = 0.52; g.add(body); parts.body = body;
+      const ball = M(sph(0.28, 8, 6), tm(0x8a5bd6), 0, 0.3, 0, body); ball.scale.set(1, 1.05, 0.95);
+      const belly = M(sph(0.17, 7, 5), tm(0xd7b8ff), 0, 0.2, 0.15, body); belly.scale.set(1, 1.1, 0.5); belly.userData.noOutline = true;
+      parts.feathers = [];
+      for (let i = 0; i < 9; i++) { // a ruff of feathers, alternating pink and lavender
+        const a = (i / 9) * Math.PI * 2 + 0.35, fe = M(cone(0.07, 0.28, 4), tm(i % 2 ? 0xff9de2 : 0xb48cff), Math.sin(a) * 0.24, 0.14, Math.cos(a) * 0.24, body);
+        fe.rotation.set(Math.cos(a) * 1.9, 0, -Math.sin(a) * 1.9); parts.feathers.push(fe);
+      }
+      for (const [x, rz, c] of [[0, 0, 0xff6fd8], [0.08, -0.5, 0xb48cff], [-0.08, 0.5, 0xb48cff]]) { const cr = M(cone(0.04, 0.22, 4), tm(c), x, 0.62, -0.04, body); cr.rotation.set(-0.35, 0, rz); }
+      const eye = eyeball(0.15, 0xffd166); eye.position.set(0, 0.36, 0.2); body.add(eye); parts.eye = eye;
+      for (const sx of [-1, 1]) { const brow = M(new THREE.BoxGeometry(0.12, 0.025, 0.03), tm(0x4b2a7a), sx * 0.07, 0.53, 0.22, body); brow.rotation.z = sx * -0.35; brow.userData.noOutline = true; }
+      const beak = M(cone(0.05, 0.13, 4), tm(0xffd166), 0, 0.18, 0.27, body); beak.rotation.x = Math.PI / 2 + 0.5;
+      for (const sx of [-1, 1]) for (let k = -1; k <= 1; k++) { const toe = M(cone(0.018, 0.08, 3), tm(0xff8a3d), sx * 0.09 + k * 0.025, 0.02, 0.2, body); toe.rotation.x = 1.9; toe.userData.noOutline = true; }
+      const orb = new THREE.Group(); body.add(orb); parts.orb = orb;
+      M(new THREE.OctahedronGeometry(0.07, 0), tm(0x5ff6ff, { emissive: 0x5ff6ff, emissiveIntensity: 0.6 }), 0.5, 0.45, 0, orb);
+      break;
+    }
     case 'ghost': {
       const body = new THREE.Group(); body.position.y = 0.2; g.add(body); parts.body = body;
       M(sph(0.36, 18, 12), tm(0xf2ecff), 0, 0.5, 0, body);
@@ -1356,7 +1496,7 @@ function spawnCritters() {
   critters = [];
   const r = mulberry32(seed + 77);
   CRITTER_TYPES.forEach((ct, i) => {
-    const a = (i / CRITTER_TYPES.length) * Math.PI * 2 + r(), d = 7 + r() * 10;
+    const a = (i / CRITTER_TYPES.length) * Math.PI * 2 + r(), d = ct.still ? 5.5 : 7 + r() * 10;
     const x = clamp(SPAWN.x + Math.cos(a) * d, 3, SX - 3), z = clamp(SPAWN.z + Math.sin(a) * d, 3, SZ - 3);
     // stand on the grass, not on a mushroom cap or a cheese island above it
     let gy = top[Math.floor(x) + SX * Math.floor(z)];
@@ -1373,7 +1513,7 @@ function spawnCritters() {
 function updateCritter(c, dt) {
   const ct = CRITTER_TYPES[c.type];
   c.think -= dt;
-  if (c.think <= 0) { c.think = 1.5 + Math.random() * 3; c.dir = Math.random() < 0.35 ? null : Math.random() * Math.PI * 2; }
+  if (c.think <= 0) { c.think = 1.5 + Math.random() * 3; c.dir = ct.still || Math.random() < 0.35 ? null : Math.random() * Math.PI * 2; }
   const sp = ct.kind === 'snail' ? 0.7 : ct.kind === 'jelly' ? 1.4 : ct.kind === 'golem' ? 1.1 : ct.kind === 'sack' ? 1.2 : ct.kind === 'bunny' ? 2.3 : 1.9;
   if (c.dir !== null) { c.vx = Math.sin(c.dir) * sp; c.vz = Math.cos(c.dir) * sp; } else { c.vx = c.vz = 0; }
   // look at player when close and idle
@@ -1388,7 +1528,7 @@ function updateCritter(c, dt) {
     c.vy = (gy + 2.2 + Math.sin(c.phase * 1.6) * 0.6 - c.y) * 1.8;
   } else {
     moveEntity(c, dt);
-    if (c.blocked && c.onGround) c.vy = 8;
+    if (c.blocked && c.onGround && !ct.still) c.vy = 8;
     if (ct.kind === 'jelly' && c.onGround && Math.random() < dt * 0.5) c.vy = 7;
     if (ct.kind === 'bunny' && c.onGround && c.dir !== null && Math.random() < dt * 2.5) c.vy = 5.5; // hop hop haunt
   }
@@ -1425,6 +1565,9 @@ function animateCritter(c, t, dt) {
       p.body.scale.set(1, air ? 1.08 : 1 - Math.max(0, Math.sin(t * 3 + c.phase)) * 0.03, 1);
       p.ears[0].rotation.z = 0.2 + (air ? -0.25 : Math.sin(t * 2.1 + c.phase) * 0.1); p.ears[1].rotation.z = -0.2 + (air ? 0.25 : Math.sin(t * 1.7 + c.phase) * 0.15) - 0.25;
       p.head.rotation.z = Math.sin(t * 0.8 + c.phase) * 0.12; break; }
+    case 'oracle': p.body.position.y = 0.52 + Math.sin(t * 1.4 + c.phase) * 0.015; p.body.rotation.z = Math.sin(t * 0.7 + c.phase) * 0.05;
+      p.orb.rotation.y = t * 1.3; p.orb.children[0].position.y = 0.45 + Math.sin(t * 2.2) * 0.08; p.orb.children[0].rotation.y = t * 3;
+      p.feathers.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 3 + i) * 0.08; }); break;
     case 'ghost': p.body.rotation.z = Math.sin(t * 1.5 + c.phase) * 0.1; p.skirt.forEach((s, i) => { s.position.y = 0.03 + Math.sin(t * 5 + i) * 0.04; }); break;
   }
   if (p.eye && !moving && Math.hypot(player.x - c.x, player.z - c.z) < 7) {
@@ -1523,15 +1666,17 @@ function updateLabels(dt) {
 function addItem(id, n = 1) { inv[id] = (inv[id] || 0) + n; if (inv[id] <= 0) delete inv[id]; hotbarDirty = true; }
 function has(cost) { for (const k in cost) if ((inv[k] || 0) < cost[k]) return false; return true; }
 function moodValue() { let s = 0; for (const n of NEEDS) s += needs[n.id]; return s / NEEDS.length; }
-function moodMult() { return 0.5 + moodValue() / 100; }
+function moodMult() { return Math.max(mr('grin') ? 1 : 0, 0.5 + moodValue() / 100); }
 function xpNeed(l = level) { return 40 + l * 35; }
 function gainXP(n) {
   xp += n;
-  while (xp >= xpNeed()) { xp -= xpNeed(); level++; toast(`🎉 LEVEL ${level}! Your gremlin feels taller (it isn't).`, 'gold'); confetti(50); sfx('level'); }
+  while (xp >= xpNeed()) { xp -= xpNeed(); level++; toast(`🎉 LEVEL ${level}! Your gremlin feels taller (it isn't).`, 'gold'); toast('🧬 +1 Mutation Point. Press K to grow something new.', 'pink'); confetti(50); sfx('level'); }
   hudDirty = true;
 }
-function reward(baseCoins, baseXp, label) {
-  const c = Math.max(1, Math.round(baseCoins * moodMult()));
+// real = a real-life task, ritual or focus session (Golden Grin and the coin omen boost those)
+function reward(baseCoins, baseXp, label, real = false) {
+  const boost = real ? (mr('grin') ? 1.25 : 1) * (omenIs('coin') ? 1.15 : 1) : 1;
+  const c = Math.max(1, Math.round(baseCoins * moodMult() * boost));
   coins += c; gainXP(baseXp);
   toast(`${label} +${c}🪙 +${baseXp}xp`, 'green');
   floatText(player.x, player.y + 2, player.z, `+${c}🪙`, '#ffe066');
@@ -1545,6 +1690,7 @@ function grantOddity(reason) {
   const isNew = !oddities[n];
   oddities[n] = (oddities[n] || 0) + 1;
   toast(`${e} ${isNew ? 'NEW ODDITY' : 'Oddity'}: ${n}${reason ? ' — ' + reason : ''}`, 'pink');
+  if (isNew && oddFound() % 4 === 0) toast('🧬 Four new oddities! +1 Mutation Point (K).', 'pink');
   needs.weird = clamp(needs.weird + 15, 0, 100);
 }
 
@@ -1786,6 +1932,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'b') togglePanel('shop');
   else if (k === 'o' || k === 'i') togglePanel('odd');
   else if (k === 'h' || k === '?') togglePanel('help');
+  else if (k === 'k') togglePanel('mut');
   else if (k === 'e') interact();
   else if (k === 'r') { furnRot = (furnRot + 1) % 4; }
   else if (/^[1-9]$/.test(k)) { const i = +k - 1; if (i < hotbarItems.length) { selected = i; hotbarDirty = true; } }
@@ -1844,7 +1991,7 @@ const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let target = null; // {kind:'block', x,y,z,n,b} | {kind:'furn', f}
 function playerCenter() { return new THREE.Vector3(player.x, player.y + 0.9, player.z); }
-function inReach(x, y, z) { return playerCenter().distanceTo(_v.set(x + 0.5, y + 0.5, z + 0.5)) <= REACH; }
+function inReach(x, y, z) { return playerCenter().distanceTo(_v.set(x + 0.5, y + 0.5, z + 0.5)) <= reach(); }
 function updateTarget() {
   target = null;
   if (uiOpen || !mouse.inside) return;
@@ -1915,7 +2062,7 @@ function handleMouseHold(dt) {
   if (!target) { mining = null; return; }
   if (target.kind === 'furn') {
     const f = target.f;
-    if (playerCenter().distanceTo(f.group.position) > REACH + 1) return;
+    if (playerCenter().distanceTo(f.group.position) > reach() + 1) return;
     if (!mining || mining.f !== f) mining = { f, prog: 0 };
     mining.prog += dt / 0.8;
     player.swing += dt * 14;
@@ -1927,24 +2074,50 @@ function handleMouseHold(dt) {
   if (!inReach(x, y, z) || b === B.BEDROCK) { mining = null; return; }
   if (supportsFurniture(x, y, z)) { if (!mining) toast('Something is standing on that!'); mining = { tx: -1 }; return; }
   if (!mining || mining.tx !== x || mining.ty !== y || mining.tz !== z) mining = { tx: x, ty: y, tz: z, prog: 0 };
-  mining.prog += dt / BLOCKS[b].hard;
+  mining.prog += dt / BLOCKS[b].hard * digMult();
   player.swing += dt * 14;
   const col = hexCss(b === B.GRASS ? BLOCKS[b].top : BLOCKS[b].c);
   if (Math.random() < dt * 12) spawnParticle(x + 0.5 + target.n[0] * 0.5, y + 0.5 + target.n[1] * 0.5, z + 0.5 + target.n[2] * 0.5, col, { size: 0.07 });
   if (mining.prog >= 1) breakBlock(x, y, z, b);
 }
-function breakBlock(x, y, z, b) {
+function breakBlock(x, y, z, b, quake = false) {
   setB(x, y, z, B.AIR);
   if (getB(x, y + 1, z) === B.DECO) setB(x, y + 1, z, B.AIR);
   const drop = BLOCKS[b].drop;
-  if (drop) addItem(drop, 1);
+  if (drop) {
+    let n = 1;
+    if ((b === B.SOCK || b === B.GLITTER) && mr('spikes')) n++;
+    if (Math.random() < luckChance()) { n++; floatText(x + 0.5, y + 1.3, z + 0.5, 'lucky!', '#7bffb2'); }
+    addItem(drop, n);
+  }
   burst(x + 0.5, y + 0.5, z + 0.5, hexCss(b === B.GRASS ? BLOCKS[b].top : BLOCKS[b].c), 14, { size: 0.12 });
   sfx('pop');
   if (b === B.DECO) { floatText(x + 0.5, y + 1, z + 0.5, pick(['eep!', 'squish', 'rude', '*squeak*']), '#ff9de2'); needs.weird = clamp(needs.weird + 2, 0, 100); }
-  if (b === B.GLITTER) { floatText(x + 0.5, y + 1, z + 0.5, '✨', '#fff'); if (Math.random() < 0.08) grantOddity('found deep in a glitter vein'); }
+  if (b === B.GLITTER) { floatText(x + 0.5, y + 1, z + 0.5, '✨', '#fff'); if (Math.random() < (mr('spikes') ? 0.24 : 0.08)) grantOddity('found deep in a glitter vein'); }
   if (b === B.SOCK && Math.random() < 0.04) grantOddity('tucked inside a fossil sock');
   if (Math.random() < 0.003) grantOddity('the ground just... gave it to you');
   mining = null;
+  if (!quake && mr('tremor') && ++tremorN % 4 === 0) tremor(x, y, z);
+}
+// Tremor Hiccup: break up to 6 natural blocks around a spot, nearest first. Never bedrock, never under furniture
+// and never the block the gremlin is standing on.
+function tremor(x, y, z) {
+  const around = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dx || dy || dz) around.push([x + dx, y + dy, z + dz, Math.abs(dx) + Math.abs(dy) + Math.abs(dz) + Math.random() * 0.5]);
+  around.sort((a, c) => a[3] - c[3]);
+  const fx = Math.floor(player.x), fy = Math.round(player.y) - 1, fz = Math.floor(player.z);
+  let n = 0;
+  for (const [ax, ay, az] of around) {
+    if (n >= 6) break;
+    if (!inBounds(ax, ay, az)) continue;
+    const ab = world[I(ax, ay, az)];
+    if (!NAT[ab] || ab === B.BEDROCK || supportsFurniture(ax, ay, az) || (ax === fx && ay === fy && az === fz)) continue;
+    breakBlock(ax, ay, az, ab, true); n++;
+  }
+  shake = 0.35;
+  burst(x + 0.5, y + 0.5, z + 0.5, ['#5ff6ff', '#ff6fd8', '#ffe066', '#a06bff'], 34, { spread: 11, up: 7, size: 0.15 });
+  floatText(x + 0.5, y + 1.7, z + 0.5, 'HIC!', '#ffe066');
+  sfx('level');
 }
 
 // ============================================================ interact
@@ -1994,6 +2167,17 @@ function stopUsing() {
 }
 function talkTo(c) {
   const ct = CRITTER_TYPES[c.type];
+  if (ct.oracle) { // one omen per real day, kept until midnight
+    if (omenIs(omen?.id)) { const o = OMENS.find((x) => x.id === omen.id); c.say = `${o.ic} ${o.text} Now go. Featherwick must stare at things.`; }
+    else {
+      const o = pick(OMENS); omen = { day: todayStr(), id: o.id };
+      c.say = `Hoo... I see it... ${o.ic} ${o.text}`;
+      toast(`🔮 Today's omen: ${o.fx}`, 'pink'); sfx('chime');
+      burst(c.x, c.y + 1.3, c.z, ['#ff9de2', '#b48cff', '#5ff6ff'], 22, { spread: 3, up: 3, size: 0.09 });
+      needs.weird = clamp(needs.weird + 15, 0, 100); save();
+    }
+    c.sayT = 5; hudDirty = true; return;
+  }
   const req = requests.find((r) => r.critter === c.type);
   if (req) {
     if ((inv[req.item] || 0) >= req.n) {
@@ -2001,7 +2185,7 @@ function talkTo(c) {
       requests.splice(requests.indexOf(req), 1);
       c.say = pick(['THANK you. I will tell my grandchildren. And their ghosts.', 'Ooh, perfect. Here, take this weird thing.', 'You absolute legend.', 'Exactly what I didn\'t know I needed. Creepy how you knew.']);
       c.sayT = 4;
-      reward(req.reward, 30, `🐌 Helped ${ct.name}!`);
+      reward(Math.round(req.reward * (mr('charm') ? 1.5 : 1)), 30, `🐌 Helped ${ct.name}!`);
       grantOddity(`a gift from ${ct.name}`);
       needs.giggle = clamp(needs.giggle + 20, 0, 100);
       confetti(30); sfx('level');
@@ -2010,7 +2194,7 @@ function talkTo(c) {
     return;
   }
   const [item, n] = ct.want;
-  if (Math.random() < 0.6 || requests.length >= 3) {
+  if (Math.random() < (mr('charm') ? 0.3 : 0.6) || requests.length >= 3) {
     c.say = pick(ct.lines); c.sayT = 4;
     needs.giggle = clamp(needs.giggle + 4, 0, 100);
     needs.weird = clamp(needs.weird + 3, 0, 100);
@@ -2064,6 +2248,7 @@ function openPanel(name) {
   if (name === 'shop') renderShop();
   if (name === 'odd') renderOdd();
   if (name === 'focus') renderFocus();
+  if (name === 'mut') { const av = MUTATIONS.find(canMutate); if (av && !canMutate(MUT_BY[mutSel])) mutSel = av.id; respecArmed = false; renderMut(); }
   for (const k in keys) keys[k] = false;
   mouse.l = false;
 }
@@ -2089,7 +2274,7 @@ function completeTask(id) {
   const t = tasks.find((x) => x.id === id); if (!t) return;
   tasks.splice(tasks.indexOf(t), 1);
   const d = DIFF[t.diff];
-  reward(d.c, d.xp, `✅ "${t.text}"`);
+  reward(d.c, d.xp, `✅ "${t.text}"`, true);
   stats.tasksDone++; bumpToday();
   needs.giggle = clamp(needs.giggle + 8, 0, 100);
   confetti(t.diff === 'huge' ? 80 : 35); sfx('coin');
@@ -2103,7 +2288,7 @@ function completeHabit(id) {
   h.streak = h.last === yesterdayStr() ? h.streak + 1 : 1;
   h.last = today;
   const bonus = Math.min(20, (h.streak - 1) * 2);
-  reward(15 + bonus, 15 + bonus, `🔁 "${h.text}" (streak ${h.streak}🔥)`);
+  reward(15 + bonus, 15 + bonus, `🔁 "${h.text}" (streak ${h.streak}🔥)`, true);
   bumpToday();
   confetti(25); sfx('coin');
   renderTasks(); save();
@@ -2142,7 +2327,7 @@ function finishFocus() {
   const m = focus.minutes;
   focus = null;
   stats.focusDone++; stats.focusMinutes += m; bumpToday();
-  reward(Math.round(m * 1.8), Math.round(m * 2), `⏳ Focus session (${m} min) complete!`);
+  reward(Math.round(m * 1.8), Math.round(m * 2), `⏳ Focus session (${m} min) complete!`, true);
   grantOddity('the kettle whistled it out');
   confetti(60); sfx('level');
   if (window.Notification && Notification.permission === 'granted') { try { new Notification('MISCHIEF: Focus done! 🫖', { body: 'The Brain Kettle has boiled. Collect your oddity.' }); } catch (e) { /* ignore */ } }
@@ -2171,8 +2356,9 @@ function renderFocus() {
 function renderShop() {
   $('#shoplist').innerHTML = RECIPES.map((r, i) => {
     const locked = level < r.lvl;
-    const costTxt = [...(r.coins ? [`${r.coins}🪙`] : []), ...Object.entries(r.cost).map(([k, v]) => `${v}× ${ITEMS[k].name} (${inv[k] || 0})`)].join(' + ') || 'free';
-    const ok = !locked && coins >= r.coins && has(r.cost);
+    const pc = priceOf(r);
+    const costTxt = [...(r.coins ? [pc < r.coins ? `<s>${r.coins}</s> ${pc}🪙` : `${r.coins}🪙`] : []), ...Object.entries(r.cost).map(([k, v]) => `${v}× ${ITEMS[k].name} (${inv[k] || 0})`)].join(' + ') || 'free';
+    const ok = !locked && coins >= pc && has(r.cost);
     return `<div class="shopitem ${locked ? 'locked' : ''}"><div class="ico">${itemIcon(r.out)}</div>
       <div class="info"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(r.desc)}</small><div class="cost">${locked ? '🔒 Level ' + r.lvl : costTxt}</div></div>
       <button class="buy" data-r="${i}" ${ok ? '' : 'disabled'}>${r.coins ? 'Buy' : 'Craft'}</button></div>`;
@@ -2181,8 +2367,8 @@ function renderShop() {
 $('#shoplist').addEventListener('click', (e) => {
   const b = e.target.closest('.buy'); if (!b) return;
   const r = RECIPES[+b.dataset.r];
-  if (level < r.lvl || coins < r.coins || !has(r.cost)) return;
-  coins -= r.coins;
+  if (level < r.lvl || coins < priceOf(r) || !has(r.cost)) return;
+  coins -= priceOf(r);
   for (const k in r.cost) addItem(k, -r.cost[k]);
   addItem(r.out, r.n);
   sfx('coin'); toast(`Got ${ITEMS[r.out].name}${r.n > 1 ? ' ×' + r.n : ''}!`);
@@ -2195,6 +2381,101 @@ function renderOdd() {
   $('#oddcount').textContent = `(${found}/${ODDITIES.length})`;
   $('#oddgrid').innerHTML = ODDITIES.map(([e, n]) => oddities[n] ? `<div class="inv"><span class="e">${e}</span>${esc(n)}${oddities[n] > 1 ? ` ×${oddities[n]}` : ''}</div>` : '<div class="inv unknown"><span class="e">❓</span>???</div>').join('');
 }
+
+// ---- the Mutation Tree panel: an SVG tree of faceted gems on stitched vines
+const MUT_BX = [130, 360, 590], MUT_TY = [372, 280, 188, 96], MUT_INK = ['#12889a', '#c0367a', '#1f8a52'];
+const mutPos = (m) => [MUT_BX[m.br] + m.col * 72, MUT_TY[m.tier]];
+let mutSel = 'sharp', respecArmed = false;
+function hashStr(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function gemPts(id, r) { // an uneven little crystal, the same shape every time for the same node
+  const h = hashStr(id), rnd = mulberry32(h), n = 6 + (h % 3), a0 = rnd() * Math.PI, pts = [];
+  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.45; const rr = r * (0.84 + rnd() * 0.28); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+  return pts;
+}
+const vine = (x1, y1, x2, y2) => `M${x1} ${y1} C${x1 + (x2 - x1) * 0.15} ${y1 - 55} ${x2 - (x2 - x1) * 0.15} ${y2 + 55} ${x2} ${y2}`;
+function renderMut() {
+  const pts = mutPoints(), odd = oddFound(), toOdd = 4 - (odd % 4);
+  const om = omenIs(omen?.id) ? OMENS.find((o) => o.id === omen.id) : null;
+  $('#mutpts').innerHTML = `<span class="pts ${pts ? '' : 'zero'}">🧬 ${pts} point${pts === 1 ? '' : 's'}</span>
+    <small>${mutSpent()} spent · next point at Lv ${level + 1} or after ${toOdd} more odd${toOdd === 1 ? 'ity' : 'ities'}</small>
+    ${om ? `<small>· 🔮 today's omen: ${om.ic} ${esc(om.fx)}</small>` : ''}`;
+  let svg = '<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>';
+  // creepy little watchers in the dark
+  for (const [ex, ey, d] of [[244, 140, 0], [476, 140, 1.7], [244, 330, 3.1], [476, 330, 0.8], [700, 236, 2.4], [20, 236, 4]]) {
+    svg += `<g class="peek" style="animation-delay:${d}s">${[-6, 6].map((o) => `<ellipse cx="${ex + o}" cy="${ey}" rx="4.5" ry="3.2" fill="#fffbe8" opacity=".75"/><circle cx="${ex + o + 1}" cy="${ey}" r="1.8" fill="#12061f"/>`).join('')}</g>`;
+  }
+  // the gnarly trunk splitting into three branches
+  for (let b = 0; b < 3; b++) {
+    const [x, y] = [MUT_BX[b], MUT_TY[0]], d = b === 1 ? `M360 440 L360 ${y + 44}` : `M360 444 C${(360 + x) / 2} 452 ${x} 456 ${x} ${y + 46}`;
+    svg += `<path d="${d}" stroke="#12061f" stroke-width="18" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#6b3f8f" stroke-width="12" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#fffbe8" stroke-width="2" stroke-dasharray="2 9" fill="none" opacity=".45"/>`;
+  }
+  // the root: a lumpy little heart with one sleepy eye, which every branch grows out of
+  svg += `<path d="M360 456 C334 443 331 423 346 420 C353 419 358 424 360 429 C362 424 367 419 374 420 C389 423 386 443 360 456 Z" fill="#c0367a" stroke="#12061f" stroke-width="4"/>`
+    + `<ellipse cx="360" cy="439" rx="8" ry="5.5" fill="#fffbe8"/><circle cx="361" cy="440" r="3.2" fill="#12061f"/><path d="M351 435 Q360 429 369 435" stroke="#12061f" stroke-width="2.5" fill="none"/>`;
+  // vines between requirements
+  for (const m of MUTATIONS) for (const rq of m.req) {
+    const [x1, y1] = mutPos(MUT_BY[rq]), [x2, y2] = mutPos(m), on = mr(rq) > 0, col = MUT_BRANCHES[m.br].color, d = vine(x1, y1 - 20, x2, y2 + 20);
+    svg += `<path d="${d}" stroke="#12061f" stroke-width="${on ? 10 : 8}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${on ? col : '#4d3a66'}" stroke-width="${on ? 5 : 4}" fill="none" stroke-linecap="round"/>`;
+    if (on) svg += `<path d="${d}" stroke="#fffbe8" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round" fill="none" opacity=".8"/>`;
+  }
+  // branch names
+  MUT_BRANCHES.forEach((b, i) => { svg += `<text x="${MUT_BX[i]}" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="${b.color}">${esc(b.name)}</text><text x="${MUT_BX[i]}" y="52" text-anchor="middle" font-size="12" fill="#b8a5d6">${esc(b.blurb)}</text>`; });
+  // gems
+  for (const m of MUTATIONS) {
+    const [x, y] = mutPos(m), r = mr(m.id), col = MUT_BRANCHES[m.br].color, reqOk = mutReqMet(m), av = canMutate(m);
+    const g = gemPts(m.id, m.tier === 3 ? 28 : 24), poly = g.map(([a, b]) => `${(x + a).toFixed(1)},${(y + b).toFixed(1)}`).join(' ');
+    const cx = x + (hashStr(m.id + 'c') % 7) - 3, cy = y - 3;
+    const fill = r ? col : reqOk ? '#4a3070' : '#2e2340', stroke = r || reqOk ? col : '#5a4a70';
+    svg += `<g class="node ${r ? 'owned' : ''} ${av ? 'avail' : ''}" data-id="${m.id}">`;
+    if (r) svg += `<polygon points="${poly}" fill="${col}" filter="url(#glow)" opacity=".55"/>`;
+    svg += `<g class="gem"><polygon points="${poly}" fill="${fill}" stroke="#12061f" stroke-width="5" stroke-linejoin="round"/>`;
+    svg += `<polygon points="${cx},${cy} ${x + g[0][0]},${y + g[0][1]} ${x + g[1][0]},${y + g[1][1]}" fill="#fff" opacity="${r ? 0.35 : 0.08}"/>`;
+    svg += g.map(([a, b]) => `<line x1="${cx}" y1="${cy}" x2="${x + a}" y2="${y + b}" stroke="#fff" stroke-width="1" opacity="${r ? 0.4 : 0.12}"/>`).join('');
+    svg += `<polygon points="${poly}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" opacity="${r ? 0 : 0.9}"/></g>`;
+    svg += `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="${m.tier === 3 ? 24 : 20}" opacity="${reqOk || r ? 1 : 0.35}">${m.ic}</text>`;
+    for (let i = 0; i < m.max; i++) { const px = x + (i - (m.max - 1) / 2) * 11; svg += `<circle cx="${px}" cy="${y + 36}" r="4" fill="${i < r ? col : '#2e2340'}" stroke="#12061f" stroke-width="1.5"/>`; }
+    if (m.cost > 1) svg += `<circle cx="${x + 24}" cy="${y - 22}" r="9" fill="#ffe066" stroke="#12061f" stroke-width="2"/><text x="${x + 24}" y="${y - 18}" text-anchor="middle" font-size="11" font-weight="700" fill="#2b1347">${m.cost}</text>`;
+    if (m.id === mutSel) svg += `<circle class="sel" cx="${x}" cy="${y}" r="${m.tier === 3 ? 38 : 33}"/>`;
+    svg += '</g>';
+  }
+  $('#muttree').innerHTML = svg;
+  // info card for the selected gem
+  const m = MUT_BY[mutSel], b = MUT_BRANCHES[m.br], r = mr(m.id);
+  let why = '';
+  if (r >= m.max) why = '';
+  else if (!mutReqMet(m)) why = `Grow ${m.req.map((q) => MUT_BY[q].name).join(' and ')} first.`;
+  else if (pts < m.cost) why = `Needs ${m.cost} point${m.cost > 1 ? 's' : ''}. You have ${pts}.`;
+  $('#mutinfo').innerHTML = `<div class="big">${m.ic}</div><span class="br" style="color:${MUT_INK[m.br]}">${esc(b.name)} · tier ${m.tier + 1}</span>
+    <h3>${esc(m.name)}</h3><div class="rank">Rank ${r}/${m.max} · ${m.cost} 🧬 per rank</div>
+    <div>${r ? `<b>Now:</b> ${esc(m.desc(r))}` : esc(m.desc(1))}</div>
+    ${r && r < m.max ? `<div><b>Next:</b> ${esc(m.desc(r + 1))}</div>` : ''}
+    <div class="look">${esc(m.look)}</div>
+    ${why ? `<div class="why">${esc(why)}</div>` : ''}
+    <button class="grow" ${canMutate(m) ? '' : 'disabled'}>${r >= m.max ? 'Fully grown ✨' : r ? 'Grow more! 🧬' : 'Mutate! 🧬'}</button>
+    ${mutSpent() ? `<button class="small danger respec">${respecArmed ? 'Really? Click again (40🪙)' : 'Unmutate everything (40🪙)'}</button>` : ''}`;
+}
+$('#muttree').addEventListener('click', (e) => {
+  const n = e.target.closest('.node'); if (!n) return;
+  mutSel = n.dataset.id; respecArmed = false; sfx('pop'); renderMut();
+});
+$('#mutinfo').addEventListener('click', (e) => {
+  if (e.target.closest('.grow')) {
+    const m = MUT_BY[mutSel]; if (!canMutate(m)) return;
+    muts[m.id] = mr(m.id) + 1;
+    sfx('level'); confetti(26);
+    burst(player.x, player.y + 1, player.z, MUT_BRANCHES[m.br].color, 24, { spread: 4, up: 4, size: 0.1 });
+    toast(`🧬 ${m.name}${m.max > 1 ? ` (rank ${muts[m.id]})` : ''}! ${m.look}`, 'green');
+    player.say = pick(['Ooh. Ooh no. Ooh YES.', 'Something is growing. Something GOOD.', 'I feel... wigglier.', 'Mum would not approve. Mum is a sock.']); player.sayT = 3;
+    applyMutationLooks(); hudDirty = true; save(); renderMut();
+  } else if (e.target.closest('.respec')) {
+    if (!respecArmed) { respecArmed = true; renderMut(); return; }
+    respecArmed = false;
+    if (coins < 40) { toast('Unmutating costs 40🪙. Do a task first!', 'pink'); renderMut(); return; }
+    coins -= 40; muts = {};
+    sfx('boing'); toast('🧬 You shrink back to a plain little gremlin. All points refunded.', 'gold');
+    applyMutationLooks(); hudDirty = true; save(); renderMut();
+  }
+});
 
 $('#needs').innerHTML = NEEDS.map((n) => `<div class="need" id="need-${n.id}"><span class="ic">${n.icon}</span><div class="bar"><div class="fill" style="background:${n.color}"></div></div></div>`).join('');
 function renderHUD() {
@@ -2210,6 +2491,8 @@ function renderHUD() {
   const mm = moodMult();
   $('#mood').textContent = `${mm >= 1.2 ? '😄' : mm >= 0.9 ? '🙂' : mm >= 0.7 ? '😕' : '😫'} Mood ×${mm.toFixed(2)}`;
   $('#clock').textContent = `${isNight() ? '🌙' : '☀️'} Day ${dayCount}`;
+  const mp = mutPoints(); $('#mutbadge').textContent = mp; $('#mutbadge').classList.toggle('on', mp > 0);
+  const om = omenIs(omen?.id) && OMENS.find((o) => o.id === omen.id); $('#omenmini').textContent = om ? `🔮 ${om.ic} ${om.fx}` : '';
   $('#focusmini').textContent = focus ? `🫖 Focus ${fmtTime(focus.end - Date.now())}` : '';
   hudDirty = false;
 }
@@ -2223,7 +2506,7 @@ function updatePlayer(dt) {
     p.x = f.x + D.w / 2; p.z = f.z + D.d / 2; p.y = f.y + (d.h === 1 ? 0.55 : 0);
     if (d.h > 1) { const fr = [[0, 1], [-1, 0], [0, -1], [1, 0]][f.r]; p.x += fr[0] * (D.w / 2 + 0.45); p.z += fr[1] * (D.d / 2 + 0.45); p.rot = Math.atan2(-fr[0], -fr[1]); }
     else p.rot = -f.r * Math.PI / 2 + Math.PI / 2;
-    needs[d.need] = clamp(needs[d.need] + 22 * dt, 0, 100);
+    needs[d.need] = clamp(needs[d.need] + 22 * dt * furnMult(), 0, 100);
     if (Math.random() < dt * 6) {
       const sym = { snooze: 'z', snack: pick(['🍞', 'crunch']), giggle: pick(['ha', 'hee', 'HA!', 'hehe']), bubbles: '○', weird: pick(['@', '?', '∞', '👁']) }[d.need];
       floatText(p.x + (Math.random() - 0.5), p.y + 1.8, p.z, sym, NEEDS.find((n) => n.id === d.need).color);
@@ -2246,15 +2529,27 @@ function updatePlayer(dt) {
     }
   }
   const slow = needs.snooze < 15 ? 0.65 : 1;
+  p.scurry = !!(mr('scurry') && keys.shift && (fx || fz) && !mouse.l && !uiOpen);
+  const spd = SPEED * slow * speedMult() * (p.scurry ? 1.6 : 1) * (p.gliding ? 1.25 : 1);
+  if (p.scurry && p.onGround && Math.random() < dt * 14) spawnParticle(p.x, p.y + 0.1, p.z, '#e9dcff', { spread: 1.2, up: 1, size: 0.1, grav: 2 });
   const k = Math.min(1, dt * (p.onGround ? 14 : 5));
-  p.vx = lerp(p.vx, fx * SPEED * slow, k); p.vz = lerp(p.vz, fz * SPEED * slow, k);
+  p.vx = lerp(p.vx, fx * spd, k); p.vz = lerp(p.vz, fz * spd, k);
   if (Math.abs(p.vx) < 0.03) p.vx = 0; if (Math.abs(p.vz) < 0.03) p.vz = 0;
   if (fx || fz) p.rot = angLerp(p.rot, Math.atan2(fx, fz), dt * 12);
   else if (mouse.l && target && target.kind === 'block') p.rot = angLerp(p.rot, Math.atan2(target.x + 0.5 - p.x, target.z + 0.5 - p.z), dt * 10);
   const wantJump = !uiOpen && keys[' '];
-  if (wantJump && p.onGround && p.jumpLock <= 0) { p.vy = JUMP; p.onGround = false; sfx('jump'); p.jumpLock = 0.2; }
+  const pressed = wantJump && !p.jumpWas; p.jumpWas = wantJump;
+  if (p.onGround) p.airJumps = mr('double');
+  if (wantJump && p.onGround && p.jumpLock <= 0) { p.vy = JUMP * jumpMult(); p.onGround = false; sfx('jump'); p.jumpLock = 0.2; }
+  else if (pressed && !p.onGround && p.airJumps > 0) { // Double Hop: kick off thin air
+    p.airJumps--; p.vy = JUMP * jumpMult() * 0.92; sfx('jump');
+    burst(p.x, p.y + 0.1, p.z, ['#ff9de2', '#ffffff', '#ffe066'], 12, { spread: 3, up: 0.5, size: 0.09, grav: 3 });
+  }
+  p.gliding = !!(mr('wings') && wantJump && !p.onGround && p.vy < 0 && p.jumpLock <= 0);
+  if (p.gliding) p.vy = Math.max(p.vy, -2.4);
   p.jumpLock -= dt;
   moveEntity(p, dt);
+  if (p.gliding) p.vy = Math.max(p.vy, -2.4);
   p.anim += dt * Math.hypot(p.vx, p.vz) * 2.2;
   if (!mouse.l) p.swing = 0;
   if (p.y < -5) { p.y = top[Math.floor(p.x) + SX * Math.floor(p.z)] + 2; p.vy = 0; }
@@ -2293,6 +2588,18 @@ function animatePlayer(t, dt) {
     else if (d.need === 'bubbles') { m.position.y -= 0.35; u.body.rotation.z = Math.sin(t * 2) * 0.1; }
     else u.body.rotation.z = Math.sin(t * 6) * 0.08;
   } else u.body.rotation.z = 0;
+  const mu = u.mut;
+  if (mu.pebbles.visible) { // the pebbles light up one by one as the next hiccup charges
+    mu.pebbles.rotation.y += dt * 2.2;
+    mu.pebbles.children.forEach((pb, i) => { pb.position.y = Math.sin(t * 3 + i * 2) * 0.08; pb.rotation.x += dt * 2; });
+    mu.pebbleMats.forEach((pm, i) => { pm.emissiveIntensity = i < tremorN % 4 ? 0.9 : 0; });
+  }
+  if (mu.wings.visible) {
+    const spread = p.gliding ? -0.05 + Math.sin(t * 22) * 0.3 : 0.5 + Math.sin(t * 1.6) * 0.08; // half-open at rest, flapping in a glide
+    mu.wingL.forEach((w) => { w.rotation.y += ((w.scale.x > 0 ? spread : -spread) - w.rotation.y) * Math.min(1, dt * 12); w.rotation.z = (w.scale.x > 0 ? -0.15 : 0.15); });
+  }
+  if (mu.heart.visible) { mu.heart.position.y = 1.95 + Math.sin(t * 2.4) * 0.06; mu.heart.rotation.y = t * 1.5; const hb = 1 + Math.max(0, Math.sin(t * 6)) * 0.15; mu.heart.scale.setScalar(hb); }
+  if (mu.third.visible) { mu.third.scale.y = p.blink < 0.12 ? 0.1 : 1; mu.third.lookAt(camera.position); }
   placeShadow(playerShadow, p.x, p.y, p.z, 1.0);
   // look at hovered critter etc
   u.hatEye.lookAt(camera.position);
@@ -2341,7 +2648,7 @@ function updateSky(t) {
   const day = 1 - na;
   hemi.color.copy(topC).lerp(new THREE.Color(0xffffff), 0.35);
   hemi.groundColor.set(0x6a4c8c);
-  hemi.intensity = 0.7 + day * 1.3;
+  hemi.intensity = 0.7 + day * 1.3 + (mr('third') ? 0.25 + (1 - day) * 0.8 : 0); // the Third Eye sees in the dark
   const lightDir = sunDir.y > 0 ? sunDir : moonDir;
   sun.position.set(player.x + lightDir.x * 50, player.y + Math.abs(lightDir.y) * 50 + 5, player.z + lightDir.z * 50);
   sun.target.position.set(player.x, player.y, player.z);
@@ -2391,6 +2698,45 @@ function updateCamera(dt) {
   camDistCur = want < camDistCur ? want : lerp(camDistCur, want, Math.min(1, dt * 4));
   camera.position.copy(camTarget).addScaledVector(dir, camDistCur);
   camera.lookAt(camTarget);
+  if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 1.4); }
+}
+
+// ---- Third Eye: little ghost-eyes glow through the ground where socks and glitter are buried
+const oreSprites = [];
+let oreScanT = 0;
+function oreTex(col) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, col); g.addColorStop(0.45, col + '88'); g.addColorStop(1, col + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#fffbe8'; x.beginPath(); x.ellipse(32, 32, 13, 9, 0, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#14081f'; x.beginPath(); x.arc(33, 32, 5, 0, Math.PI * 2); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const ORE_MATS = { [B.SOCK]: oreTex('#ff9de2'), [B.GLITTER]: oreTex('#c79bff') };
+function updateOreSense(dt, t) {
+  const on = !!mr('third');
+  oreScanT -= dt;
+  if (on && oreScanT <= 0) {
+    oreScanT = 0.5;
+    const px = Math.floor(player.x), py = Math.floor(player.y), pz = Math.floor(player.z), R = 6, found = [];
+    for (let x = px - R; x <= px + R; x++) for (let y = py - R; y <= py + R; y++) for (let z = pz - R; z <= pz + R; z++) {
+      const b = getB(x, y, z);
+      if (b === B.SOCK || b === B.GLITTER) found.push([(x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2, x, y, z, b]);
+    }
+    found.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < 28; i++) {
+      let sp = oreSprites[i];
+      const f = found[i];
+      if (!f) { if (sp) sp.visible = false; continue; }
+      if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, transparent: true })); sp.renderOrder = 999; sp.scale.setScalar(0.75); scene.add(sp); oreSprites.push(sp); }
+      sp.material.map = ORE_MATS[f[4]]; sp.material.needsUpdate = true;
+      sp.position.set(f[1] + 0.5, f[2] + 0.5, f[3] + 0.5); sp.visible = true; sp.userData.ph = (f[1] * 7 + f[3] * 3 + f[2]) % 6;
+    }
+  }
+  for (const sp of oreSprites) {
+    if (!on) { sp.visible = false; continue; }
+    if (sp.visible) { const d = Math.hypot(sp.position.x - player.x, sp.position.y - player.y, sp.position.z - player.z); sp.material.opacity = clamp(1.25 - d / 8, 0, 1) * (0.8 + Math.sin(t * 3 + sp.userData.ph) * 0.2); }
+  }
 }
 
 function update(dt, t) {
@@ -2398,18 +2744,19 @@ function update(dt, t) {
   if (gtime >= 1) { gtime -= 1; dayCount++; toast(`🌅 Day ${dayCount} in the Wobbleverse. The sun winks at you. The moon pretends it didn't see.`); }
   for (const n of NEEDS) {
     if (player.using && FURN[player.using.type].need === n.id) continue;
-    needs[n.id] = clamp(needs[n.id] - n.decay * dt * (n.id === 'snooze' && isNight() ? 1.4 : 1), 0, 100);
+    needs[n.id] = clamp(needs[n.id] - n.decay * dt * (n.id === 'snooze' && isNight() ? 1.4 : 1) * drainMult(), 0, 100);
   }
   updatePlayer(dt);
   updateCamera(dt);
   updateTarget();
   handleMouseHold(dt);
   for (const c of critters) updateCritter(c, dt);
+  updateOreSense(dt, t);
   if (focus && Date.now() >= focus.end) finishFocus();
   if (uiOpen === 'focus' && focus) $('#focustime').textContent = fmtTime(focus.end - Date.now());
   const n = !uiOpen && !player.using && nearestInteractable();
   const hint = $('#interact');
-  if (n) { hint.style.display = 'block'; hint.textContent = n.kind === 'critter' ? `E — talk to ${n.c.name}` : `E — use ${FURN[n.f.type].name}`; }
+  if (n) { hint.style.display = 'block'; hint.textContent = n.kind === 'critter' ? (CRITTER_TYPES[n.c.type].oracle && !omenIs(omen?.id) ? `E — ask ${n.c.name} for today's omen` : `E — talk to ${n.c.name}`) : `E — use ${FURN[n.f.type].name}`; }
   else if (player.using) { hint.style.display = 'block'; hint.textContent = 'Move or E to get up'; }
   else hint.style.display = 'none';
   hudTimer -= dt; if (hudTimer <= 0 || hudDirty) { renderHUD(); hudTimer = 0.25; }
@@ -2482,7 +2829,7 @@ function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       v: 2, seed, world: rleEncode(world), player: { x: player.x, y: player.y, z: player.z }, cam: [camYaw, camPitch, camDist],
-      inv, coins, xp, level, needs, oddities, tasks, habits, requests, stats, focus, gtime, dayCount, eyes,
+      inv, coins, xp, level, needs, oddities, tasks, habits, requests, stats, focus, gtime, dayCount, eyes, muts, omen,
       furniture: furniture.map(({ type, x, y, z, r }) => ({ type, x, y, z, r })),
     }));
   } catch (e) { /* storage blocked/full */ }
@@ -2501,6 +2848,7 @@ function load() {
     tasks = s.tasks || []; habits = s.habits || []; requests = s.requests || [];
     stats = Object.assign(stats, s.stats); focus = s.focus || null; gtime = s.gtime ?? 0.32; dayCount = s.dayCount || 1;
     eyes = s.eyes || [];
+    muts = s.muts || {}; omen = s.omen || null;
     for (const f of s.furniture || []) addFurniture({ ...f, r: f.r || 0 });
     return true;
   } catch (e) { console.warn('load failed', e); return false; }
@@ -2510,7 +2858,7 @@ function newGame() {
   const y = SPAWN.h + 1;
   player = newPlayer(SPAWN.x + 0.5, y + 0.05, SPAWN.z + 0.5);
   inv = { wood: 6, plank: 8, dirt: 12, lamp: 2, bun: 2, joke: 1 };
-  coins = 30; xp = 0; level = 1; needs = defaultNeeds(); oddities = {};
+  coins = 30; xp = 0; level = 1; needs = defaultNeeds(); oddities = {}; muts = {}; omen = null;
   tasks = [
     { id: 1, text: 'Drink a glass of water (hydrate the gremlin)', diff: 'tiny' },
     { id: 2, text: 'Add your own real-life task here', diff: 'normal' },
@@ -2536,7 +2884,7 @@ buildScenery();
 makeClouds();
 buildEyes();
 spawnCritters();
-playerModel = buildPlayerModel(); scene.add(playerModel);
+playerModel = buildPlayerModel(); scene.add(playerModel); applyMutationLooks();
 playerShadow = makeShadow();
 camTarget.set(player.x, player.y + 1.2, player.z);
 rebuildHotbar(); renderHUD();
@@ -2565,7 +2913,7 @@ $('#startbtn').addEventListener('click', () => {
   $('#title').style.display = 'none';
   running = true;
   if (!loaded) { setTimeout(() => toast('👋 Welcome, gremlin! Press H for help, T for your Quest Scroll.', 'gold'), 300); setTimeout(() => toast('Finish real tasks → earn coins → build a cute, creepy little home.'), 2400); }
-  else toast(`Welcome back! ${tasks.length} quests await.`, 'gold');
+  else { toast(`Welcome back! ${tasks.length} quests await.`, 'gold'); if (!omenIs(omen?.id)) setTimeout(() => toast('🔮 Featherwick the Oracle has a fresh omen for you today.'), 2200); }
 });
 
 window.__mischief = { findCave: () => {
@@ -2581,4 +2929,6 @@ window.__mischief = { findCave: () => {
   const out = [];
   for (let x = 2; x < SX - 2; x++) for (let z = 2; z < SZ - 2; z++) for (let y = top[x + SX * z]; y <= top[x + SX * z] + 1; y++) if (inBounds(x, y, z) && world[I(x, y, z)] === B.DECO && decoKind(x, y, z) === k) out.push([x, y, z, Math.hypot(x - SPAWN.x, z - SPAWN.z)]);
   return out.sort((a, b) => a[3] - b[3]).slice(0, 5);
-}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get critters() { return critters; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, showPlayer: (v) => { playerModel.visible = v; } };
+}, addItem, interact, renderer, get player() { return player; }, get coins() { return coins; }, get inv() { return inv; }, get furniture() { return furniture; }, get critters() { return critters; }, get target() { return target; }, camera, completeTask, openPanel, closePanels, setTime: (t) => { gtime = t; }, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, showPlayer: (v) => { playerModel.visible = v; },
+  get muts() { return muts; }, get omen() { return omen; }, get needs() { return needs; }, get level() { return level; }, mutPoints, gainXP, breakBlock, talkTo, renderMut,
+  setMut: (id, r) => { muts[id] = r; applyMutationLooks(); hudDirty = true; }, setLevel: (l) => { level = l; hudDirty = true; }, get tremorN() { return tremorN; } };

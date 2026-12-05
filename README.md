@@ -40,6 +40,12 @@ npm run build   # or: npm run watch
 - **Critters:** Teapot Tim (one huge eye), Sir Wobbles (a jelly cube with an eyeball roommate), Mustache Moth (six
   eyes), The Sock Goblin (button eyes), Gloria (Upside-Down), a Small Grumpy Ghost, Pebblesworth (a very shy crystal rock golem), Burlap Bartholomew (a sack with one yellow button eye) and Bunbones (a bunny with a skull for a face). Talk to them with **E**.
   Some ask favors and pay you in oddities.
+- **🧬 Mutation Tree (K):** every level (and every 4th oddity) grows a Mutation Point. Spend points across three
+  branches: **Crystal Claw** (faster digging, bonus loot, a shockwave hiccup), **Moth Soul** (springy legs, double hop,
+  scurry, gliding moth wings, a Third Eye that sees ore through rock) and **Cozy Rot** (slower needs, cheaper shopping,
+  critter charm, a golden grin). Your gremlin wears every mutation: crystals, wings, a monocle, a third eye.
+- **🔮 Featherwick the Oracle:** a one-eyed feather owl on a plinth near home. Visit once a day for an omen, a small
+  boon that lasts until midnight.
 - **🎒 Oddities (O):** collect all 24, from "A Jar of Tuesday" to the "Clock That Runs on Gossip".
 - **Day and night:** a winking sun by day, a moon with one big eye by night. Glow Jars and your gremlin's lantern
   light up the dark and the caves.
@@ -57,6 +63,8 @@ npm run build   # or: npm run watch
 | R | Rotate furniture before placing it |
 | 1–9 | Select hotbar slot |
 | E | Use furniture / talk to critters |
-| T / F / B / O / H | Quests / Focus / Workshop / Oddities / Help |
+| T / F / B / O / K / H | Quests / Focus / Workshop / Oddities / Mutation Tree / Help |
+| Shift + walk | Scurry (with Scurry Legs) |
+| Space in mid-air / hold Space while falling | Double hop / glide (with Double Hop / Moth Wings) |
 
 On phones and tablets, on-screen buttons appear. Tap to use an item, drag to look around, and long-press to dig.

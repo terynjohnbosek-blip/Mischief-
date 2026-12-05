@@ -32,6 +32,7 @@ crystals, electric pastel colors, eyeballs everywhere, stitches, button eyes, ti
 | 5 | This handoff document was added. No game code changed. |
 | 6 | Feedback: "Have it low poly blocky look, like a cutesy creepy, unique art style" and "Move away from Minecraft look." The world got a faceted low-poly look (sections 5 and 10), three ecosystems, crystals, sky islands and a new critter. This pass also fixed an old bug that hid every iris and pupil, so all eyes had been rendering as blank white balls. |
 | 7 | Feedback: "Keep updating and perfecting." A polish pass replaced the last cube-shaped details with faceted ones (decorations, furniture, sparks, sun, pick), made feet and shadows follow the sloped ground, added two critters (Burlap Bartholomew and Bunbones), stopped critters spawning on mushroom caps and made caves a little less black. |
+| 8 | Feedback: "Keep improving unique art style game, have advanced mechanics like skill trees, get creative." Added the Mutation Tree: a skill tree of 15 mutations in three branches, paid for with points from levels and oddities. Every mutation changes the gremlin's body (crystal spine, moth wings, a third eye, springs, a monocle and more), and several add new moves: double hop, gliding, scurrying, a shockwave hiccup and seeing ore through the ground. Also added Featherwick the Oracle, a one-eyed feather owl on a plinth who gives one omen (a small daily boon) per real day. |
 
 ## 3. How to run and build
 
@@ -69,12 +70,13 @@ Everything is in `src/main.js`, in clearly commented sections, in this order:
 | Meshing | 6 × 6 chunks of 16 × 16 columns, each with an opaque mesh and an unlit glow mesh. **Natural blocks** (grass, dirt, stone, mushrooms, cheese, candy) are drawn as one continuous low-poly skin using a naive *surface net*: one vertex per grid cell, at the average of that cell's edge crossings plus a fixed random wobble, and one quad for each solid-to-empty boundary. Steps become faceted slopes and caps become lumpy domes. Color is set per facet (cap spots, cheese holes, sock-ore stripes, glowing glitter facets). How many neighboring cells are solid gives soft ambient occlusion, and a "sky occlusion" term from the blocks above darkens overhangs and caves. **Built blocks** (planks, candy bricks, Glow Jars) are drawn as boxes whose corners each get a fixed wobble, with inset details (plank seams, jar faces) mapped onto the wobbly faces. **Decorations** sit on the skin and are chosen per ecosystem. They are built from small faceted solids (stacked rings, lumpy balls, extruded slabs): eyeball flowers with bright unlit eyeballs, leaning arched gravestones, glow caps, melty ghost candles, curling tentacles and crystal clusters. |
 | Raycasting | A voxel DDA ray (Amanatides–Woo) picks blocks and handles camera collision. `THREE.Raycaster` picks furniture. |
 | Sky and scenery | A gradient shader dome with keyframed colors, stars, a faceted 3D sun with crystal rays, a fang and a stitched scar that winks, a moon with an eye that tracks, clouds made of faceted puffs (some with eyes), a lavender "jelly sea" plane, a ring of faceted hills and giant mushrooms merged into one mesh, and 12 bobbing sky islands with polyhedron trees and glowing crystals (one in four has an eye underneath). Each piece of scenery is merged into one or two meshes to keep draw calls low. |
-| Characters | The gremlin and nine critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
+| Characters | The gremlin and ten critters are built from three.js primitives in code. There are no model files. They have simple procedural animation: walking, bobbing, blinking, wings and wobbles. |
 | Physics | Axis-separated AABB collision against the voxel grid and furniture cells, gravity, jumping, and auto step-up onto 1-block ledges. The drawn height of the gremlin and walking critters eases toward the height of the low-poly skin under them, and their blob shadows lie on it and tilt with the slope. |
 | Camera | A third-person orbit camera (yaw, pitch, distance) that collides with terrain. Movement is relative to the camera. |
 | Particles and labels | Particles are one `InstancedMesh` of cubes (up to 500). Speech bubbles, nametags and floating numbers are HTML elements projected from 3D. |
 | Input | Keyboard, mouse (left click or hold to use, right-drag to orbit, wheel to zoom) and touch (tap to use, drag to look, long-press to dig, on-screen d-pad). |
 | Economy and UI | Tasks, habits with streaks, focus timer, crafting and shop, oddities, needs, mood multiplier, levels. |
+| Mutation Tree | Data tables `MUT_BRANCHES`, `MUTATIONS` (id, branch, column, tier, cost, max rank, requirements, description, look) and `OMENS`. Small helpers (`digMult`, `reach`, `speedMult`, `jumpMult`, `drainMult`, `furnMult`, `priceOf`, `luckChance`) fold the owned ranks and today's omen into the existing game code. The panel is an SVG built in `renderMut()`. Body parts for every mutation are built hidden in `buildPlayerModel()` and switched on by `applyMutationLooks()`. |
 | Audio | Synthesized WebAudio sound effects (oscillators). There are no audio files. |
 | Save and load | JSON in `localStorage`: the run-length-encoded world, furniture, player, progress and settings. |
 | Boot loop | A `requestAnimationFrame` loop with delta time capped at 50 ms. It rebuilds up to 3 dirty chunks per frame. |
@@ -109,8 +111,37 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
   | Pebblesworth (Very Shy) | A faceted rock golem with glowing eyes and crystals on his back. Turns away when you get close | 8 jellystone |
   | Burlap Bartholomew | A burlap sack tied with pink twine, one big yellow button eye, one stitched X eye and a stitched smile. Waddles | 5 mushroom stems |
   | Bunbones | A pale bunny with a skull for a face, glowing pink pin-prick pupils and long pastel ears. Hops | 3 ghoul caps |
+  | Featherwick the Oracle | A one-eyed purple feather owl with a beak and a pink-and-lavender ruff, perched on a crooked mossy plinth, with a small crystal orbiting it. Never moves; lives about 5 blocks from home | None. Gives one omen a day instead |
 
   Finishing a favor pays coins and an oddity. Up to 3 favors can be open at once.
+
+### Mutation Tree (K)
+- Each level gives 1 Mutation Point, and so does every 4th oddity found. A new game starts with 1 point. Old saves get their points backdated from their level and oddities.
+- The panel is a dark SVG tree: a lumpy heart at the root, three branches of faceted gem nodes joined by stitched vines, and a few pairs of eyes blinking in the dark. Owned gems glow in the branch color. Gems you can afford pulse. Locked gems are grey. Click a gem to see what it does now, what the next rank does, and how it changes the gremlin's look.
+- Tier 4 nodes cost 2 points and need both nodes below them.
+- **Unmutate everything** refunds all points for 40 coins (the button asks twice).
+
+  | Branch | Mutation | Effect | Look |
+  | --- | --- | --- | --- |
+  | Crystal Claw | Sharp Wiggle (3 ranks) | Dig 20% faster per rank | — |
+  | | Lucky Crumbs (2 ranks) | 15% per rank for a bonus drop | — |
+  | | Noodle Arms | Reach 2 blocks further | Longer arms |
+  | | Crystal Spine | Fossil socks and glitter drop double; glitter hides oddities 3× as often | Glowing crystals on the back |
+  | | Tremor Hiccup (2 pts) | Every 4th block broken sends a shockwave that breaks up to 6 natural blocks nearby | Three orbiting pebbles that light up as the next hiccup charges |
+  | Moth Soul | Bouncy Bones (2 ranks) | Walk 8% faster and jump a little higher per rank | Pink springs on the ankles |
+  | | Double Hop | Space again in mid-air | A puff of sparks |
+  | | Scurry Legs | Shift while walking: 60% faster | Dust clouds |
+  | | Moth Wings | Hold Space while falling to glide | Dusty lilac moth wings with eye spots; they flap while gliding |
+  | | Third Eye (2 pts) | Brighter nights and caves; buried socks and glitter within 6 blocks glow through the ground as little ghost eyes | A third eye on the forehead |
+  | Cozy Rot | Snug Bones (3 ranks) | Needs drain 10% slower per rank | — |
+  | | Furniture Whisperer (2 ranks) | Furniture refills needs 30% faster per rank | — |
+  | | Haggle Goblin (2 ranks) | Workshop coin prices 15% lower per rank (shown struck through) | A gold monocle on a chain |
+  | | Critter Charm | Critters ask for favors twice as often and pay 50% more | A heart floating above the hat |
+  | | Golden Grin (2 pts) | Mood bonus never drops below ×1.00; real-life tasks pay 25% more | A gold fang |
+
+### Omens
+- Talk to Featherwick the Oracle once per real day for an omen. It lasts until midnight (browser local date) and shows in the HUD.
+- The five omens: dig 25% faster, real-life tasks pay 15% more, needs drain 25% slower, jump higher, or +20% bonus-drop chance.
 
 ### Building and furniture
 - Hold to dig, with a different hardness per block. Click to place a block. Holding keeps placing every 0.22 seconds.
@@ -136,11 +167,12 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 - **Needs:** Snack, Snooze, Giggles, Bubbles and Weirdness. Each drains from full to empty in 6 to 10 minutes of play. Snooze drains 1.4× faster at night. Using furniture refills its need at 22 points a second.
 - **Workshop (B):** craft blocks (planks, candy bricks, Glow Jars), and buy snacks and furniture. Some items unlock at levels 2 and 3.
 - **Oddities (O):** 24 collectibles, such as "A Jar of Tuesday" and "Clock That Runs on Gossip". They come from focus sessions, critter favors, Huge tasks and rare digging finds.
-- **Levels:** reaching the next level needs 40 + 35 × level XP.
+- **Levels:** reaching the next level needs 40 + 35 × level XP. Each level also gives a Mutation Point.
 
 ### UI
 - A cartoon UI: thick ink borders, offset shadows, pastel panels and the Fredoka font.
-- A HUD with the needs bars, coins, level, XP, mood, day counter and a mini focus timer.
+- A HUD with the needs bars, coins, level, XP, mood, day counter, today's omen and a mini focus timer.
+- A 🧬 Mutate button with a bobbing badge that counts unspent Mutation Points.
 - A hotbar with isometric block icons drawn on a canvas.
 - Toast messages, an interact prompt, and a mute toggle.
 - A compact layout for phones and tablets.
@@ -153,6 +185,8 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 | ![Dusk](docs/handoff/03-dusk.jpg) Dusk | ![Night](docs/handoff/04-night.jpg) Night with the lantern on |
 | ![Quest Scroll](docs/handoff/05-quest-scroll.jpg) Quest Scroll (tasks, rituals, requests) | ![Workshop](docs/handoff/06-workshop.jpg) Workshop (craft and buy) |
 | ![Furniture](docs/handoff/07-furniture.jpg) All furniture placed | ![Cave](docs/handoff/08-cave.jpg) Cave with glitter veins and glow caps |
+| ![Mutation Tree](docs/handoff/10-mutation-tree.jpg) Mutation Tree panel | ![Featherwick](docs/handoff/13-oracle.jpg) Featherwick the Oracle |
+| ![Mutated gremlin, front](docs/handoff/11-mutated-front.jpg) Every mutation, front: third eye, monocle, gold fang, heart, pebbles, springs | ![Mutated gremlin, back](docs/handoff/12-mutated-back.jpg) Every mutation, back: moth wings and crystal spine |
 
 <img src="docs/handoff/09-mobile.jpg" alt="Phone layout" width="300"> Phone layout (iPhone 13 emulation)
 
@@ -169,6 +203,7 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
   - day, dusk, night and cave lighting
   - phone layout in iPhone 13 emulation with touch
   - save and reload round-trip (world, furniture, inventory and coins persist)
+  - Mutation Tree: K opens the panel, the starting point, buying through the panel, locked nodes refusing, the struck-through Workshop price, a tremor on the 4th break, a double hop in mid-air, gliding (fall speed capped at 2.4), the oracle giving the same omen twice in one day, and mutations and omen surviving a reload
 - In the test views a frame draws about 80–100 draw calls and 60,000–90,000 triangles. Before the low-poly pass it was about 250 draw calls, mostly because the background scenery wasn't merged.
 
 **Not verified:**
@@ -192,6 +227,9 @@ A debug hook, `window.__mischief`, exposes the player, inventory, camera and tim
 - **No settings screen.** There is only a mute button: no volume, no reduced motion, no key rebinding.
 - **No music.** There are only synthesized sound effects.
 - **Data stays in one browser.** Clearing site data erases tasks and progress. There is no export or import yet.
+- **Mutation balance is a first guess.** Nothing has been playtested over days. Tremor Hiccup in particular can make digging very fast late on.
+- **Scurry shares the Shift key with Shift+hold digging.** Scurrying only happens while walking and not digging.
+- **Omens follow the browser's local date,** so changing the clock or time zone can grant a second omen.
 - **The focus timer only grants rewards while the game is open.** If the tab is closed when it ends, the reward arrives the next time the game is opened and running.
 
 ## 10. Unfinished features and planned improvements
@@ -212,11 +250,12 @@ Done in the low-poly pass:
 - Faceted decorations, slightly wonky furniture, gem-shaped sparks, a faceted 3D sun and a wavy crystal Wiggle Pick with an eye.
 - Two more critters from the references: Burlap Bartholomew (burlap sack, yellow button eye, stitches) and Bunbones (skull-face bunny with long pastel ears).
 - Feet and shadows follow the sloped ground.
+- Featherwick the Oracle, from the one-eyed purple feathered creature on a pedestal.
+- Mutations that change the gremlin's body, in the same faceted, ink-outlined style.
 
 Still open from the references:
 
 - More creatures:
-  - a one-eyed purple feathered creature on a pedestal
   - a stitched green zombie-ish creature with X eyes and its tongue out
   - a lava cube with glowing holes
   - a blue cube creature with tusks
@@ -226,6 +265,7 @@ Still open from the references:
 - Collision that follows the slopes, so the gremlin can walk partway up a hill instead of stepping up whole blocks.
 
 **Other planned improvements:**
+- More Mutation Tree branches (for example a Fungal branch that grows mushrooms on the gremlin) and mutations that critters react to.
 - Smarter critters with schedules, homes and reactions to the time of day.
 - Music, a settings screen (volume, reduced motion) and accessibility work.
 - Save export and import, and optional cloud sync.

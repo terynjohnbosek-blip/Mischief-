@@ -19,6 +19,7 @@
     <div class="row"><span id="coins">🪙 0</span><span id="level">Lv 1</span></div>
     <div class="xpbar"><div id="xpfill"></div></div>
     <div class="row small"><span id="mood">Mood ×1.0</span><span id="clock">☀️ Day 1</span></div>
+    <div class="row small" id="omenmini"></div>
     <div class="row small" id="focusmini"></div>
   </div>
 </div>
@@ -28,6 +29,7 @@
   <button data-panel="focus" title="Brain Kettle (F)">⏳<span>Focus</span></button>
   <button data-panel="shop" title="Workshop (B)">🛠️<span>Workshop</span></button>
   <button data-panel="odd" title="Oddities (O)">🎒<span>Oddities</span></button>
+  <button data-panel="mut" title="Mutation Tree (K)">🧬<span>Mutate</span><i class="badge" id="mutbadge"></i></button>
   <button data-panel="help" title="Help (H)">❓<span>Help</span></button>
   <button id="mute" title="Sound">🔊</button>
 </div>
@@ -93,6 +95,13 @@
   <div id="oddgrid"></div>
 </div>
 
+<div class="panel wide" id="panel-mut">
+  <div class="phead"><h2>🧬 The Mutation Tree</h2><button class="close">✕</button></div>
+  <p class="sub">Each level (and every 4 oddities you find) grows a Mutation Point. Spend them to sprout crystal claws, moth wings or a cosy rotten heart. Your gremlin wears what it grows.</p>
+  <div id="mutpts"></div>
+  <div class="mutwrap"><svg id="muttree" viewBox="0 0 720 460" aria-label="Mutation tree"></svg><div id="mutinfo"></div></div>
+</div>
+
 <div class="panel" id="panel-help">
   <div class="phead"><h2>❓ How to Be a Gremlin</h2><button class="close">✕</button></div>
   <div class="help">
@@ -105,6 +114,7 @@
       <li><b>Shift + hold</b> — dig with anything (also picks up furniture)</li>
       <li><b>R</b> — rotate furniture before placing &nbsp; <b>1–9</b> — choose hotbar slot</li>
       <li><b>E</b> — use furniture / talk to critters</li>
+      <li>With mutations: <b>Shift + walk</b> to scurry, <b>Space</b> in mid-air to double hop, <b>hold Space</b> while falling to glide</li>
       <li>Touch: tap to use, drag to look around, long-press to dig.</li>
     </ul>
     <h3>The productivity loop</h3>
@@ -113,6 +123,8 @@
       <li><b>F</b> Brain Kettle: focus timer. Finish a session for a big reward and a random Oddity.</li>
       <li>Your gremlin's <b>Mood</b> (average of needs) multiplies coin rewards from 0.5× to 1.5×.</li>
       <li>Keep needs up with furniture (<b>B</b> Workshop) and snacks. Furniture: stand near it, press <b>E</b>.</li>
+      <li><b>K</b> Mutation Tree: every level gives a point to grow a new mutation. Three branches: Crystal Claw, Moth Soul, Cozy Rot.</li>
+      <li>Visit <b>Featherwick the Oracle</b> once a day for an omen: a small boon that lasts until midnight.</li>
     </ul>
     <h3>The needs</h3>
     <ul>
@@ -134,7 +146,7 @@
     <p class="tag">a cute, slightly creepy little life in the Wobbleverse</p>
     <p>Dig, build, and care for your one-eyed gremlin in a 3D world where the mushrooms are watching.<br/>Finish <b>real-life</b> tasks to earn the coins that keep the madness going.</p>
     <button id="startbtn">Begin the Wobble ✨</button>
-    <p class="sub">WASD move · Space jump · Right-drag look · Hold click dig · E interact · T quests · F focus · B workshop</p>
+    <p class="sub">WASD move · Space jump · Right-drag look · Hold click dig · E interact · T quests · F focus · B workshop · K mutate</p>
   </div>
 </div>
 
