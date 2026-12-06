@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Aerothaea: slice one</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Caveat:wght@600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: curious, a little strange, playful; a naturalist out walking a world that is still being written.
+   IDEA: a field notebook and pen-and-ink slips laid over Teryn's own map.
+   PICTURE: the low-poly world itself, full-bleed; every control is a paper slip pinned on top.
+   COLOUR and TYPE: ink #17141f on paper white, crystal accents (teal, coral, amber, violet) from the world; IM Fell English like the map's lettering, Caveat for margin tags, Atkinson Hyperlegible to read.
+   LAYOUT: place and clock across the top, map and notebook bottom right, sketch button centred above the thumb zone; the notebook opens as one full sheet. */
+:root{color-scheme:light dark;--paper:#fcfbf8;--ink:#17141f;--soft:#5b5566;--rule:#d9d4cc;--teal:#13a89c;--coral:#f0446f;--amber:#f5a60f;--violet:#6e4cf0;--sa-t:env(safe-area-inset-top,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px);--sa-r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1530;color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 75% at 50% 46%,rgba(0,0,0,0) 58%,rgba(18,10,36,var(--vg,0.2)) 100%)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.slip,#hud .top>div,.round,#bSketch,.toast{background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 rgba(23,20,31,.85)}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(10px + var(--sa-t)) calc(10px + var(--sa-r)) calc(14px + var(--sa-b)) calc(10px + var(--sa-l))}
+#hud>*{pointer-events:auto}
+#hud .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;pointer-events:none}
+#hud .top>div{padding:7px 12px;border-radius:3px;display:flex;flex-direction:column;pointer-events:auto;max-width:58%}
+.where small,.time small{font:600 17px/1.1 Caveat,cursive;color:var(--soft)}
+#hud .top>div{max-width:62%}.where b{font:22px/1.15 "IM Fell English",Georgia,serif;font-weight:400}
+.time{text-align:right;align-items:flex-end}.time span{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.where{transform:rotate(-.6deg)}.time{transform:rotate(.5deg)}
+.btns{position:absolute;right:calc(12px + var(--sa-r));bottom:calc(16px + var(--sa-b));display:flex;gap:10px}
+.round{min-width:64px;height:64px;border-radius:50%;font:20px/1 "IM Fell English",Georgia,serif;padding:0 8px}
+#bBook{background:var(--ink);color:var(--paper);border-radius:6px 14px 14px 6px;padding:0 14px}
+#bSketch{position:absolute;left:50%;bottom:calc(98px + var(--sa-b));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:30px;font-weight:700;--p:0%;user-select:none;-webkit-user-select:none;touch-action:none;white-space:nowrap}
+#bSketch i{width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--coral) var(--p),#ece7df 0);position:relative}
+#bSketch i::after{content:"✎";position:absolute;inset:5px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-size:16px}
+#toasts{position:absolute;left:50%;top:calc(96px + var(--sa-t));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(360px,92vw);pointer-events:none}
+.toast{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:3px;animation:in .35s ease-out;transition:opacity .6s,transform .6s}
+.toast img{width:52px;height:52px;object-fit:contain;background:#f1eee8;border-radius:2px}
+.toast b{display:block;font:21px/1.1 "IM Fell English",Georgia,serif;font-weight:400}.toast span{font-size:14px;color:var(--soft)}
+.toast.out{opacity:0;transform:translateY(-8px)}
+@keyframes in{from{opacity:0;transform:translateY(-10px) rotate(-1deg)}}
+#joy{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px dashed rgba(255,255,255,.75);pointer-events:none;background:rgba(23,20,31,.18)}
+#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);transform:translate(-50%,-50%)}
+section{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);padding:calc(8px + var(--sa-t)) calc(14px + var(--sa-r)) calc(10px + var(--sa-b)) calc(14px + var(--sa-l))}
+section[hidden],#help[hidden],#joy[hidden],#bSketch[hidden]{display:none}
+#bSketch[data-mode=mine] i::after{content:"⛏"}
+#bSketch.blocked{opacity:.85}
+#bSketch.blocked i{background:#ece7df}
+#forge .satchel{display:flex;flex-wrap:wrap;gap:6px}
+#forge .it{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 2px;border:1px solid var(--ink);border-radius:18px;font-size:14px;background:#fff}
+#forge .it img{width:30px;height:30px}
+#forge .tool{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed rgba(23,20,31,.25)}
+#forge .tool small{font-size:13px}
+#forge .tool button{flex:none;min-width:78px;white-space:nowrap}
+#forge .ok{color:#2f7a3e;font-weight:700}
+#forge .miss{color:#b0303a}
+#forge .choose{display:flex;flex-wrap:wrap}
+#forge .choose button{min-height:38px;padding:0 10px;font-size:14px}
+#forge .choose button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#forge .lbl{font:600 18px/1 Caveat,cursive;margin:8px 0 0}
+#forge .preview{display:flex;align-items:center;gap:10px;margin:10px 0}
+#forge .preview img{width:110px;height:110px;background:#f4efe6;border:1px solid var(--ink)}
+#forge button[disabled]{opacity:.45}
+section header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1.5px solid var(--ink);padding:6px 0 8px}
+section h1{margin:0;font:32px/1.05 "IM Fell English",Georgia,serif;font-weight:400}
+section header button,.back,#bCopy,.row button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);border-radius:3px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 8px;scrollbar-width:none}
+#tabs button{flex:none;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);background:var(--paper);border-radius:20px}
+#tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper)}#tabs small{opacity:.7}
+#page{flex:1;overflow-y:auto;padding:6px 2px 20px;-webkit-overflow-scrolling:touch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;border:1.5px solid var(--ink);background:#fff;border-radius:3px;text-align:center}
+.card:nth-child(3n+1){transform:rotate(-.7deg)}.card:nth-child(3n+2){transform:rotate(.5deg)}
+.card img,.card .crop,.card .blank{width:100%;aspect-ratio:1;object-fit:contain}
+.card b{font:19px/1.15 "IM Fell English",Georgia,serif;font-weight:400}
+.card.unseen{background:transparent;border-style:dashed;color:var(--soft)}
+.blank{display:grid;place-items:center;font:600 22px/1.1 Caveat,cursive;color:#9a93a3;background:repeating-linear-gradient(-45deg,transparent 0 9px,#eee9e1 9px 10px)}
+.blank.word{font:24px/1.1 "IM Fell English",Georgia,serif;color:var(--ink);background:#f4f1eb}
+.blank.big{aspect-ratio:1;max-width:280px;margin:auto}
+.crop{background-size:520%;background-repeat:no-repeat;filter:contrast(1.1);border:1px solid var(--rule)}
+.stamp{position:absolute;top:8px;right:6px;font:700 13px/1 "Atkinson Hyperlegible";text-transform:uppercase;letter-spacing:.06em;padding:4px 6px;border:2px solid;border-radius:3px;transform:rotate(8deg);background:#fff}
+.s-keep{color:var(--teal)}.s-revise{color:var(--amber)}.s-hold{color:var(--violet)}
+.entry{max-width:640px;margin:0 auto}
+.entry .pic{width:min(260px,70vw);margin:4px auto 8px}.entry .pic img,.entry .pic .crop,.entry .pic .blank{width:100%;aspect-ratio:1;object-fit:contain}
+.entry h2{margin:6px 0 4px;font:40px/1.05 "IM Fell English",Georgia,serif;font-weight:400;text-wrap:balance}
+.entry h3{margin:22px 0 8px;font:600 22px/1 Caveat,cursive;color:var(--soft)}
+.tag{display:inline-block;margin:0 6px 6px 0;padding:2px 10px;font:600 18px/1.3 Caveat,cursive;border:1.5px solid var(--coral);color:#b8264f;border-radius:20px;transform:rotate(-1.5deg)}
+.tag.id{border-color:var(--rule);color:var(--soft)}
+.hab{margin:6px 0;font-style:italic;font-family:"IM Fell English",Georgia,serif;font-size:19px}
+.pron{color:var(--soft)}.ex{font-family:"IM Fell English",Georgia,serif;font-style:italic;font-size:18px;border-left:3px solid var(--rule);padding-left:12px}
+.note{font-size:14px;color:var(--soft)}
+.names{display:flex;flex-wrap:wrap;gap:6px}
+.names button{min-height:40px;padding:0 12px;border:1.5px solid var(--ink);background:#fff;border-radius:20px}
+.names button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.stamps{display:flex;gap:10px}.stamps button{min-height:48px;flex:1;max-width:140px;border:2.5px solid;background:#fff;border-radius:3px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.stamps button[aria-pressed=true]{background:currentColor}.stamps button[aria-pressed=true]::first-line{color:#fff}
+.back{margin:2px 0 6px}
+section footer{border-top:1.5px solid var(--ink);padding-top:8px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+section footer p{margin:0;font-size:13px;color:var(--soft);flex:1 1 220px}
+#copyOut{width:100%;height:120px;font:13px/1.4 ui-monospace,monospace}
+#map{background:#e9e5de}
+.mapscroll{flex:1;overflow:auto;margin-top:8px;border:1.5px solid var(--ink);background:#fff}
+.mapwrap{position:relative;width:max(100%,560px)}
+.mapwrap img{display:block;width:100%;height:auto}
+#mapPins i{position:absolute;transform:translate(-50%,-50%)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--teal);border:2px solid #fff;box-shadow:0 0 0 1px var(--ink)}
+.me{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:24px solid var(--coral);filter:drop-shadow(0 0 2px #fff);transform:translate(-50%,-50%) rotate(var(--r)) !important}
+.cap{margin:8px 0 0;font-size:14px;color:var(--soft)}
+#slip{background:rgba(13,21,48,.55);align-items:center;justify-content:center}
+.paper{background:var(--paper);border:1.5px solid var(--ink);box-shadow:5px 5px 0 rgba(23,20,31,.9);border-radius:3px;padding:20px 22px;width:min(440px,100%)}
+#slip .paper{transform:rotate(-1deg)}
+.paper h1{font:32px/1.05 "IM Fell English",Georgia,serif;margin:0 0 8px}
+.paper label{display:block;margin:14px 0;font:600 20px/1.2 Caveat,cursive;color:var(--soft)}
+.paper input{display:block;width:100%;margin-top:4px;font:22px "IM Fell English",Georgia,serif;padding:8px 2px;border:0;border-bottom:2px solid var(--ink);background:transparent;color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button:first-child{background:var(--ink);color:var(--paper)}
+.small{font-size:14px;color:var(--soft);margin:14px 0 0}
+#help{position:fixed;z-index:4;left:50%;bottom:calc(170px + var(--sa-b));transform:translateX(-50%) rotate(.6deg);width:min(380px,92vw);padding:14px 16px}
+#help ul{margin:0 0 10px;padding-left:18px}#help li{margin:3px 0}
+#help button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:3px}#help .withSound{background:var(--paper);color:var(--ink)}
+#loading{position:fixed;inset:0;z-index:9;display:grid;place-items:center;text-align:center;background:#0d1530 radial-gradient(ellipse at 50% 120%,#1b4a7a,transparent 60%);color:#fcfbf8;transition:opacity .8s;padding:24px}
+#loading.done{opacity:0;pointer-events:none}
+#loading h1{font:clamp(44px,12vw,72px)/1 "IM Fell English",Georgia,serif;margin:0 0 6px;font-weight:400}
+#loading p{margin:6px 0;font:600 22px/1.2 Caveat,cursive;color:#b9e9ff}
+#loadMsg{font:16px/1.4 "Atkinson Hyperlegible",sans-serif !important;color:#fcfbf8 !important;opacity:.85}
+@media (max-width:600px){.where b{font-size:19px}.round{min-width:58px;height:58px;font-size:17px}#hud .top>div{padding:6px 10px}}
+
+.pill{position:absolute;left:calc(12px + var(--sa-l));bottom:calc(20px + var(--sa-b));min-height:48px;padding:0 18px;border-radius:24px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 rgba(23,20,31,.85);font-weight:700}
+.pill[aria-pressed=true]{background:var(--coral);color:#fff}
+@media (hover:hover) and (pointer:fine){.pill{display:none}}
+#fade{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#fcfbf8;opacity:0;pointer-events:none;transition:opacity .4s}
+#fade.on{opacity:1;pointer-events:auto}
+#fade p{font:28px/1.2 "IM Fell English",Georgia,serif;color:var(--ink);text-align:center;padding:0 24px}
+#bLook,#bQuality,#bSound{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);border-radius:3px}
+h3.grp{margin:14px 2px 8px;font:24px/1.1 "IM Fell English",Georgia,serif;font-weight:400;border-bottom:1px dashed var(--rule);padding-bottom:4px}
+h3.grp small{font:600 17px Caveat,cursive;color:var(--soft)}
+.crop.swatch{border-radius:2px}
+.tag.w{border-color:var(--teal);color:#0d7d74}
+.mapwrap img.realm{image-rendering:auto;filter:saturate(1.1)}
+body[data-world=realm] #hud .top>div{background:#fffaf2}
+
+#bTalk{position:absolute;left:50%;bottom:calc(158px + var(--sa-b));transform:translateX(-50%);min-height:46px;padding:0 18px;border-radius:24px;background:var(--ink);color:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 rgba(23,20,31,.5);font-weight:700;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#bTalk[hidden]{display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:center;padding:0 12px calc(14px + var(--sa-b))}
+.sheet[hidden]{display:none}
+.sheet .paper{width:min(520px,100%);max-height:72vh;overflow-y:auto;transform:rotate(-.4deg)}
+.sheet h2{margin:0 0 8px;font:30px/1.1 "IM Fell English",Georgia,serif;font-weight:400}
+.sheet h3{margin:14px 0 6px;font:600 21px/1 Caveat,cursive;color:var(--soft)}
+.sheet .quote{font:21px/1.4 "IM Fell English",Georgia,serif;font-style:italic;margin:6px 0 10px}
+.sheet button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);border-radius:3px;margin:6px 6px 0 0}
+.sheet .open{background:var(--ink);color:var(--paper)}
+.rumours{padding-left:20px;margin:6px 0}.rumours li{margin:8px 0;font-size:16px}
+.shapes{display:flex;flex-wrap:wrap;gap:6px}.shapes button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sw button{width:44px;height:44px;min-height:44px;padding:0;margin:0;border-radius:50%;background:var(--c);border:2px solid var(--ink)}
+.sw button[aria-pressed=true]{outline:3px solid var(--amber);outline-offset:2px}
+.dot.go{width:18px;height:18px;padding:0;background:var(--amber);border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink);border-radius:50%;cursor:pointer;transform:translate(-50%,-50%)}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Aerothaea, a walkable 3D region"></canvas><div id="vig" aria-hidden="true"></div>
+<div id="hud">
+  <div class="top"><div class="where"><small id="regionName">Unnamed region</small><b id="placeName">Arriving</b></div><div class="time"><span id="clock">Day 1 · 08:30</span><small id="count"></small></div></div>
+  <button id="bSketch" hidden><i></i><span>Hold to sketch</span></button>
+  <button id="bTalk" hidden>Talk</button>
+  <button id="bRun" class="pill" aria-pressed="false">Run</button>
+  <div class="btns"><button id="bMap" class="round">Map</button><button id="bBook" class="round">Notebook</button></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<div id="joy" hidden><div id="knob"></div></div>
+<div id="help" class="paper" hidden><ul><li>Drag on the left side of the screen to walk; drag on the right to look around. Pinch to zoom.</li><li>On a keyboard: WASD to walk, drag to look, E to sketch, N notebook, M map.</li><li>Walk up to anything glowing, moving or marked by a little gold mote, then hold Sketch.</li><li>Light pillars mark curios. Some creatures only come out after dusk.</li><li>Talk to the people you meet: each one uses one of your words. The rumour board at the waystation hints at what is left to find.</li><li>Three standing doors lead to the Fabric Realm, the Clay Realm and the Realm of Artists and Writers. Signposts at the waystation point the way.</li></ul><div class="row"><button class="go">Start walking</button><button class="withSound">Start with sound</button></div></div>
+<section id="book" hidden aria-label="Field notebook"><header><h1>Field notebook</h1><button data-close>Close</button></header><nav id="tabs"></nav><div id="page"></div><footer><button id="bCopy">Copy my stamps</button><button id="bLook">Your look</button><button id="bQuality">Graphics: Full</button><button id="bSound">Sound: Off</button><p>Every entry carries its source tag. Progress is kept in this browser only, so copy your stamps to keep them.</p><textarea id="copyOut" hidden readonly></textarea></footer></section>
+<section id="map" hidden aria-label="Your map"><header><h1>Your map</h1><button data-close>Close</button></header><div class="mapscroll"><div class="mapwrap"><img id="mapImg" alt="Teryn's ink map of this region"><div id="mapPins"></div></div></div><p class="cap" id="mapCap">The pink arrow is you. Teal dots mark things already in your notebook.</p></section>
+<section id="slip" hidden aria-label="Naming slip"><div class="paper"><h1>A naming slip</h1><p>This region has no agreed name. The banner in the corner of your map reads “Fabled”.</p><label>Region name<input id="slipName" maxlength="40" autocomplete="off" placeholder="Write a name"></label><div class="row"><button id="slipWrite">Write it in</button><button id="slipBlank">Leave it blank</button></div><p class="small">Leaving it blank keeps an <i>odburai</i>: a small blank left on the line for a detail still unknown. You can always come back to it.</p></div></section>
+<aside id="speech" class="sheet" hidden><div class="paper"><div id="speechBody"></div><button data-close>Close</button></div></aside>
+<aside id="ward" class="sheet" hidden><div class="paper"><div id="wardBody"></div><button data-close>Done</button></div></aside>
+<aside id="forge" class="sheet" hidden><div class="paper"><div id="forgeBody"></div><button data-close>Done</button></div></aside>
+<div id="fade"><p id="fadeMsg"></p></div>
+<div id="loading"><div><h1>Aerothaea</h1><p>Slice one · one region from your ink map</p><p id="loadMsg">Opening your map…</p></div></div>
+<!--DATA-->
+<!--APP-->
+</body>
+</html>
