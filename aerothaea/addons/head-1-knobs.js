@@ -1,0 +1,1 @@
+window.__fcK=k=>{let v=window.__fc?window.__fc.k(k):({rumours:3})[k]??1;for(const f of window.__fcMods||[])v=f(k,v);return v}

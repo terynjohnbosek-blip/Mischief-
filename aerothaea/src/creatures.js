@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, ico, dode, oct, cyl, cone, box, tor, sph, eul, AX } from './models.js';
-import { heightAt, zoneAt, rng, pickSpots, SETS, clamp, G, cutAt } from './engine.js';
+import { heightAt, zoneAt, rng, pickSpots, SETS, clamp, G, cutAt, GROWK } from './engine.js';
 import { CREATURES } from './data.js';
 import { MAT, meshesFor } from './world.js';
 
@@ -134,6 +134,14 @@ function combine(parts) {
   return out;
 }
 // Notebook picture: the whole animal (wings, neck, loops of the back), not just its body.
+// a creature's model on its own (the add-ons use this for companions and meetings)
+export function modelOf(id) {
+  const o = (GEO[id] ||= BUILD[id]()), g = new THREE.Group(), i = new THREE.Group(); let wl, wr; g.add(i); meshesFor(o.body, i);
+  if (o.wing) { wl = new THREE.Group(); wr = new THREE.Group(); meshesFor(o.wing, wl); meshesFor(o.wing, wr); wr.scale.x = -1; i.add(wl, wr); }
+  if (o.fans) { const f = new THREE.Group(); meshesFor(o.fans, f); i.add(f); f.scale.setScalar(0.25); }
+  if (o.neck) { const n = new THREE.Group(); n.position.set(...o.neckAt); n.rotation.x = 0.3; meshesFor(o.neck, n); i.add(n); }
+  return { outer: g, inner: i, wl, wr };
+}
 export const thumbSet = (id) => {
   const g = (GEO[id] ||= BUILD[id]());
   if (id === 'eshvaur') return g.sheath;
@@ -179,7 +187,7 @@ export function spawnCreatures(scene, targets, world = 'region') {
   };
   for (const sp of CREATURES.filter((c) => (c.world || 'region') === world)) {
     const vars = variants(sp), base = vars[0], K = 1.15, sz = sp.sizes || [0.85, 1.15], pickS = () => sp.size * (sz[0] + r() * (sz[1] - sz[0])) * K;
-    const homes = sp.serpent ? waterLoops(sp.n, r) : pickSpots(sp.zones, sp.n, r, sp.big ? 60 : sp.flyer === 'high' ? 30 : 18);
+    const homes = sp.serpent ? waterLoops(sp.n, r) : pickSpots(sp.zones, world === 'region' ? Math.round(sp.n * GROWK.mob) : sp.n, r, sp.big ? 60 : sp.flyer === 'high' ? 30 : 18);
     homes.forEach((hm, hi) => {
       const [hx, hz] = hm, s = sp.ancient && hi === 0 ? sp.ancient * K : pickS();
       const c = make(sp, vars, hx, hz, s, sp.serpent ? { R: hm[2], dir: r() < 0.5 ? 1 : -1 } : {});

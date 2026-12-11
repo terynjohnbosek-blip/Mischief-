@@ -43,8 +43,8 @@ export function init({ thumb, mapInfo, onQuality, onRun, onSound, onTalk, onTrav
   if (S.region === undefined) openSlip(); else { setRegion(); maybeHelp(); }
 }
 export function refreshQuality() { $('#bQuality').textContent = 'Graphics: ' + (S.quality === 'low' ? 'Light' : 'Full'); }
-export const anyOpen = () => !$('#book').hidden || !$('#map').hidden || !$('#slip').hidden || !$('#speech').hidden || !$('#ward').hidden || !$('#forge').hidden;
-export function closeAll() { $('#book').hidden = true; $('#map').hidden = true; $('#speech').hidden = true; $('#ward').hidden = true; $('#forge').hidden = true; if (S.region !== undefined) $('#slip').hidden = true; }
+export const anyOpen = () => !!document.querySelector('[data-fc-modal]:not([hidden])') || ($('#craft') && !$('#craft').hidden) || !$('#book').hidden || !$('#map').hidden || !$('#slip').hidden || !$('#speech').hidden || !$('#ward').hidden || !$('#forge').hidden;
+export function closeAll() { document.querySelectorAll('[data-fc-modal]').forEach((e) => (e.hidden = true)); if ($('#craft')) $('#craft').hidden = true; $('#book').hidden = true; $('#map').hidden = true; $('#speech').hidden = true; $('#ward').hidden = true; $('#forge').hidden = true; if (S.region !== undefined) $('#slip').hidden = true; }
 let talkTarget = null;
 export function showTalk(t) { if (t === talkTarget) return; talkTarget = t; const b = $('#bTalk'); b.hidden = !t; if (t) b.textContent = t.type === 'board' ? 'Read the rumour board' : t.type === 'forge' ? t.label : 'Talk to ' + t.role; }
 export function speech({ title, quote, word, fresh, lines }) {
@@ -110,9 +110,14 @@ export function toast(html, img) {
   $('#toasts').appendChild(t); setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 5000);
 }
 const WHAT = { Creatures: 'Creature', Insects: 'Insect', Plants: 'Plant', Finds: 'Find', Curios: 'Curio', Words: 'Word', Places: 'Place', Landmarks: 'Landmark' };
+// The add-ons hear about each find. Finds made while the world is still being set up wait until the game is reachable.
+const earlyFinds = [];
+function emitFound(id) { if (window.__fc) window.__fc.onFound(id); window.dispatchEvent(new CustomEvent('aero:found', { detail: id })); }
+export function flushFinds() { while (earlyFinds.length) emitFound(earlyFinds.shift()); }
 export function discover(id, quiet) {
   if (S.found[id]) return false;
   S.found[id] = Date.now(); save(); updateCount();
+  if (window.__aero) emitFound(id); else earlyFinds.push(id);
   const e = BYID[id]; if (!e || quiet) return true;
   toast(`<b>${esc(e.name)}</b><span>${WHAT[e.cat]} added to your field notebook</span>`, e.cat === 'Places' ? null : thumbFn(id));
   return true;

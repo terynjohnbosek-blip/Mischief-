@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Kit, ico, dode, oct, cyl, cone, box, tor, sph, eul, AX } from './models.js';
 import { tube } from './houses.js';
-import { heightAt, zoneAt, pickSpots, rng, G, cutAt } from './engine.js';
+import { heightAt, zoneAt, pickSpots, rng, G, cutAt, GROWK } from './engine.js';
 import { MAT, meshesFor } from './world.js';
 import { FINDS, BLADES, HILTS, POMMELS } from './data4.js';
 
@@ -125,7 +125,7 @@ export function placeNodes(world, g, tun, L) {
     const fl = FLOOR[T.style] || FLOOR.stone; for (let i = 0; i < 3; i++) { const s = T.sIn + 3 + r() * (T.sOut - T.sIn - 6), d = (r() - 0.5) * (T.half - 0.8) * 2, p = W(s, d, 0); add(fl[i % fl.length], p[0], p[2], { y: p[1] + 0.02 }); }
   }
   // out in the open
-  for (const [id, where, n] of OUT[world] || []) for (const [x, z] of pickSpots(where, n, r, 9, (q) => heightAt(q[0], q[1]) > (where === 'shore' ? 0.15 : 0.6) && (where === 'shore' ? heightAt(q[0], q[1]) < 1.0 : true))) add(id, x, z);
+  for (const [id, where, n] of OUT[world] || []) for (const [x, z] of pickSpots(where, world === 'region' ? Math.round(n * GROWK.mob) : n, r, 9, (q) => heightAt(q[0], q[1]) > (where === 'shore' ? 0.15 : 0.6) && (where === 'shore' ? heightAt(q[0], q[1]) < 1.0 : true))) add(id, x, z);
   if (world === 'region' && L) {
     for (const gz of L.geysers || []) for (let i = 0; i < 2; i++) { const a = r() * 6.283, x = gz[0] + Math.cos(a) * (4 + r() * 4), z = gz[1] + Math.sin(a) * (4 + r() * 4); if (heightAt(x, z) > 0.4 && !cutAt(x, z)) add('fd-obsidian', x, z); }
     for (const ru of [L.ruins].filter(Boolean)) for (const [i, id] of ['fd-coin', 'fd-figure', 'fd-coin'].entries()) { const a = i * 2.1 + r(), x = ru[0] + Math.cos(a) * 6, z = ru[1] + Math.sin(a) * 6; if (heightAt(x, z) > 0.4) add(id, x, z); }

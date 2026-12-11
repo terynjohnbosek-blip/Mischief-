@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, zoneAt, rng, pickSpots, smooth, vnoise, imgToWorld, snapLand, G } from './engine.js';
+import { heightAt, zoneAt, rng, pickSpots, smooth, vnoise, imgToWorld, snapLand, G, GROWK } from './engine.js';
 import { veg, wordObj, plantModel, curioModel, Kit } from './models.js';
 import { TREE_TYPES, TREE_META, oldTree } from './trees.js';
 import { PLANTVEG, PLANT_META } from './plants.js';
@@ -84,7 +84,7 @@ export function meshesFor(set, parent, inst = 0) {
 
 // ---------- terrain (chunked so off-screen chunks are culled) ----------
 const C = new THREE.Color(), T2 = new THREE.Color();
-const PAL = { 2: '#eaf4ff', 3: '#3f7f4e', 4: '#7f9a58', 5: '#5fbf9f', 6: '#79c48a', 7: '#7a7290', 8: '#3e9b56', 9: '#efe6db', 10: '#9ccc5a' };
+export const PAL = { 2: '#eaf4ff', 3: '#3f7f4e', 4: '#7f9a58', 5: '#5fbf9f', 6: '#79c48a', 7: '#7a7290', 8: '#3e9b56', 9: '#efe6db', 10: '#9ccc5a' };
 const PAL2 = { 3: '#356f45', 4: '#94ad62', 5: '#6fd0ac', 6: '#93d39c', 8: '#4aa862', 10: '#b2d867', 7: '#857ca0', 9: '#f4e9e4' };
 const ROCK = { 2: '#bfe3f7', 4: '#8a8299', 7: '#6e6784', 9: '#e3d6cf', 6: '#b8a98a' };
 export function regionColor(pathDist) {
@@ -293,7 +293,7 @@ export function buildFindables(scene, w, targets, L) {
   const anyZones = w === 'region' ? [10, 8, 3, 4, 5] : w === 'fabric' ? [1, 2, 3, 4, 5] : w === 'clay' ? [1, 2, 4] : [1, 2, 4];
   for (const pl of PLANTS.filter((p) => inWorld(p, w))) {
     const water = pl.zones === 'inlet';
-    const spots = pickSpots(pl.zones, 7, r, 14).map(([x, z]) => [x, z, water ? 0.05 : heightAt(x, z) - 0.05]);
+    const spots = pickSpots(pl.zones, w === 'region' ? Math.round(7 * GROWK.mob) : 7, r, 14).map(([x, z]) => [x, z, water ? 0.05 : heightAt(x, z) - 0.05]);
     if (!spots.length) continue;
     place(plantModel(pl.model, pl.col), spots, 1.25);
     for (const s of spots) { targets.push({ kind: 'plant', id: pl.id, pos: new THREE.Vector3(s[0], s[2] + 0.8, s[1]), r: 4.5 }); motes.push({ id: pl.id, p: s }); }

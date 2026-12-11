@@ -41,10 +41,13 @@ export function makeGrid({ GW, GH, CELL, H, Z, DEN, name }) {
 }
 
 function b64(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+// The Field Expedition's GROW add-on can resample the region onto a bigger grid before it is built.
+export const GROWK = (typeof window !== 'undefined' && window.__fcGrowK) || { area: 1, mob: 1, lin: 1 };
+const grown = (o) => (typeof window !== 'undefined' && window.__fcGrow ? window.__fcGrow(o) : o);
 export const REGION = (() => {
   const hq = b64(TERR.h), zd = b64(TERR.zd), N = hq.length, H = new Float32Array(N), Z = new Uint8Array(N), DEN = new Uint8Array(N);
   for (let i = 0; i < N; i++) { H[i] = hq[i] / 255 * TERR.hrange + TERR.hmin; Z[i] = zd[i] & 15; DEN[i] = zd[i] >> 4; }
-  return makeGrid({ GW: TERR.GW, GH: TERR.GH, CELL: TERR.CELL, H, Z, DEN, name: 'region' });
+  return makeGrid(grown({ GW: TERR.GW, GH: TERR.GH, CELL: TERR.CELL, H, Z, DEN, name: 'region' }));
 })();
 
 // The active world. Most code asks the active grid.

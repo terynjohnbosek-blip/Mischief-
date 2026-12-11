@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Aerothaea: slice one</title>
+<title>Aerothaea | Field Expedition</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Caveat:wght@600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +62,8 @@ section[hidden],#help[hidden],#joy[hidden],#bSketch[hidden]{display:none}
 #forge .preview{display:flex;align-items:center;gap:10px;margin:10px 0}
 #forge .preview img{width:110px;height:110px;background:#f4efe6;border:1px solid var(--ink)}
 #forge button[disabled]{opacity:.45}
+/* on phones the naturalist's card sits at the bottom left: keep the sketch button clear of it and of the action pill */
+@media (hover:none) and (max-width:700px){#bSketch{bottom:calc(212px + var(--sa-b))}}
 section header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1.5px solid var(--ink);padding:6px 0 8px}
 section h1{margin:0;font:32px/1.05 "IM Fell English",Georgia,serif;font-weight:400}
 section header button,.back,#bCopy,.row button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);border-radius:3px}
@@ -156,21 +158,27 @@ body[data-world=realm] #hud .top>div{background:#fffaf2}
 .dot.go{width:18px;height:18px;padding:0;background:var(--amber);border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink);border-radius:50%;cursor:pointer;transform:translate(-50%,-50%)}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 </style>
+<!--ADDON_HEAD-->
 </head>
 <body>
 <canvas id="c" aria-label="Aerothaea, a walkable 3D region"></canvas><div id="vig" aria-hidden="true"></div>
 <div id="hud">
-  <div class="top"><div class="where"><small id="regionName">Unnamed region</small><b id="placeName">Arriving</b></div><div class="time"><span id="clock">Day 1 · 08:30</span><small id="count"></small></div></div>
+  <div class="top"><div class="where"><small id="regionName">Unnamed region</small><b id="placeName">Arriving</b></div><div class="time"><span id="clock">Day 1 · 08:30</span><small id="count"></small><small id="fcStir"></small></div></div>
   <button id="bSketch" hidden><i></i><span>Hold to sketch</span></button>
   <button id="bTalk" hidden>Talk</button>
   <button id="bRun" class="pill" aria-pressed="false">Run</button>
-  <div class="btns"><button id="bMap" class="round">Map</button><button id="bBook" class="round">Notebook</button></div>
-  <div id="toasts" aria-live="polite"></div>
+  <div class="btns"><button id="bCraft" class="round fc-craft" title="Field craft (K)">Craft<i class="fc-badge" id="fcBadge"></i></button><button id="bMap" class="round">Map</button><button id="bBook" class="round">Notebook</button></div>
+  <div id="fcNeedle" hidden aria-live="off"><svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="20.5" fill="#fffdf7" stroke="#17141f" stroke-width="1.8"/><path d="M0 -20 V-16 M20 0 H16 M0 20 V16 M-20 0 H-16" stroke="#17141f" stroke-width="1.4"/><g class="arm"><path d="M0 -15.5 L4.6 0 L0 3.5 L-4.6 0 Z" fill="#f0446f" stroke="#17141f" stroke-width="1.3" stroke-linejoin="round"/><path d="M0 15.5 L3.6 0 L-3.6 0 Z" fill="#fffdf7" stroke="#17141f" stroke-width="1.3" stroke-linejoin="round"/></g><circle r="2.3" fill="#17141f"/></svg><div><b id="fcNeedleWhat"></b><small id="fcNeedleHow"></small></div></div><button id="fcCairn" hidden>Stack a cairn</button><div id="toasts" aria-live="polite"></div>
 </div>
 <div id="joy" hidden><div id="knob"></div></div>
-<div id="help" class="paper" hidden><ul><li>Drag on the left side of the screen to walk; drag on the right to look around. Pinch to zoom.</li><li>On a keyboard: WASD to walk, drag to look, E to sketch, N notebook, M map.</li><li>Walk up to anything glowing, moving or marked by a little gold mote, then hold Sketch.</li><li>Light pillars mark curios. Some creatures only come out after dusk.</li><li>Talk to the people you meet: each one uses one of your words. The rumour board at the waystation hints at what is left to find.</li><li>Three standing doors lead to the Fabric Realm, the Clay Realm and the Realm of Artists and Writers. Signposts at the waystation point the way.</li></ul><div class="row"><button class="go">Start walking</button><button class="withSound">Start with sound</button></div></div>
+<div id="help" class="paper" hidden><ul><li>Drag on the left side of the screen to walk; drag on the right to look around. Pinch to zoom.</li><li>On a keyboard: WASD to walk, drag to look, E to sketch, N notebook, M map, K field craft (C stacks a cairn once you know how), P your naturalist, F to camp, gather and befriend.</li><li>Walk up to anything glowing, moving or marked by a little gold mote, then hold Sketch.</li><li>Light pillars mark curios. Some creatures only come out after dusk.</li><li>Talk to the people you meet: each one uses one of your words. The rumour board at the waystation hints at what is left to find.</li><li>Three standing doors lead to the Fabric Realm, the Clay Realm and the Realm of Artists and Writers. Signposts at the waystation point the way.</li></ul><div class="row"><button class="go">Start walking</button><button class="withSound">Start with sound</button></div></div>
 <section id="book" hidden aria-label="Field notebook"><header><h1>Field notebook</h1><button data-close>Close</button></header><nav id="tabs"></nav><div id="page"></div><footer><button id="bCopy">Copy my stamps</button><button id="bLook">Your look</button><button id="bQuality">Graphics: Full</button><button id="bSound">Sound: Off</button><p>Every entry carries its source tag. Progress is kept in this browser only, so copy your stamps to keep them.</p><textarea id="copyOut" hidden readonly></textarea></footer></section>
 <section id="map" hidden aria-label="Your map"><header><h1>Your map</h1><button data-close>Close</button></header><div class="mapscroll"><div class="mapwrap"><img id="mapImg" alt="Teryn's ink map of this region"><div id="mapPins"></div></div></div><p class="cap" id="mapCap">The pink arrow is you. Teal dots mark things already in your notebook.</p></section>
+<section id="craft" hidden aria-label="Field craft"><header><h1>Field craft</h1><button data-close>Close</button></header>
+<p class="fc-sub">A game proposal: none of this is in your register. Ink comes from your notebook, your stamps and each day's field studies.</p>
+<div class="fc-body"><div class="fc-tree"><svg id="fcTree" viewBox="0 0 720 500" role="group" aria-label="The field craft tree"></svg></div>
+<div class="fc-side"><div class="paper" id="fcInfo"></div><div class="paper" id="fcStudies"></div></div></div>
+<footer><p class="fc-ink" id="fcInkLine"></p><button id="fcCopy" hidden>Copy my margin notes</button><button id="fcRub" hidden>Rub it all out</button><textarea id="fcCopyOut" hidden readonly></textarea></footer></section>
 <section id="slip" hidden aria-label="Naming slip"><div class="paper"><h1>A naming slip</h1><p>This region has no agreed name. The banner in the corner of your map reads “Fabled”.</p><label>Region name<input id="slipName" maxlength="40" autocomplete="off" placeholder="Write a name"></label><div class="row"><button id="slipWrite">Write it in</button><button id="slipBlank">Leave it blank</button></div><p class="small">Leaving it blank keeps an <i>odburai</i>: a small blank left on the line for a detail still unknown. You can always come back to it.</p></div></section>
 <aside id="speech" class="sheet" hidden><div class="paper"><div id="speechBody"></div><button data-close>Close</button></div></aside>
 <aside id="ward" class="sheet" hidden><div class="paper"><div id="wardBody"></div><button data-close>Done</button></div></aside>
@@ -179,5 +187,6 @@ body[data-world=realm] #hud .top>div{background:#fffaf2}
 <div id="loading"><div><h1>Aerothaea</h1><p>Slice one · one region from your ink map</p><p id="loadMsg">Opening your map…</p></div></div>
 <!--DATA-->
 <!--APP-->
+<!--ADDON_TAIL-->
 </body>
 </html>

@@ -1,15 +1,17 @@
 import * as THREE from 'three';
-import { buildTerrain, buildWater, buildVegetation, buildFindables, updateMotes, buildLandmarks, MAT, meshesFor, VEGU, regionColor, ENV, buildTalkers, updateTalkers, pushOutTrunks, makeAvoid, VEG, CLOUD, SHADE_MAT } from './world.js';
-import { oldTree } from './trees.js';
+import { buildTerrain, buildWater, buildVegetation, buildFindables, updateMotes, buildLandmarks, MAT, meshesFor, VEGU, regionColor, ENV, buildTalkers, updateTalkers, pushOutTrunks, makeAvoid, VEG, CLOUD, SHADE_MAT, PAL } from './world.js';
+import { oldTree, TREE_TYPES } from './trees.js';
 import { setSound, updateSound, ding, clink, forged } from './audio.js';
-import { spawnCreatures, updateCreatures, thumbSet } from './creatures.js';
-import { REGION, setGrid, heightAt, zoneAt, clamp, lerp, smooth, rng, pickSpots } from './engine.js';
+import { spawnCreatures, updateCreatures, thumbSet, modelOf } from './creatures.js';
+import { REGION, setGrid, heightAt, zoneAt, clamp, lerp, smooth, rng, pickSpots, GROWK } from './engine.js';
 import { planTunnels, carveTunnels, buildTunnels, portalThumb, TUNNEL_FLOOR } from './tunnels.js';
 import { makeInsects, updateInsects, insectThumb } from './insects.js';
 import { makeCover, updateCover, makeDrifters, updateDrifters, makeShafts, updateShafts } from './cover.js';
 import { FINDS, TOOLS, PICK_NAME, FORGE_NAME, BLADES, HILTS, POMMELS } from './data4.js';
 import { placeNodes, buildNodes, showNode, findModel, pickModel, swordModel, swordName, forgeModel, makeChips, burst, updateChips, makeGlints, updateGlints } from './mining.js';
-import { playerModel, plantModel, curioModel, wordObj } from './models.js';
+import { playerModel, plantModel, curioModel, wordObj, Kit, ico, dode, oct, cyl, cone, box, tor, sph } from './models.js';
+// The Field Expedition's add-ons tune walking, reach, sketching and rumours through __fcK (1 when they are absent).
+const fcK = (k) => (window.__fcK ? window.__fcK(k) : ({ rumours: 3 })[k] ?? 1);
 import { WOBJ, LM } from './structures.js';
 import { realmGrid, COLOR, RRULES, LOOK, layoutRegion, pathDistFn, realmSpawn } from './realms.js';
 import { placeBuildings, buildBuildings, BUILD_THUMB, setSkyPath, houseModel } from './houses.js';
@@ -99,7 +101,7 @@ async function main() {
     // houses, carts, the wheel, the stilt village and the airship (all game proposals)
     if (id === 'region') setSkyPath(g.WW * 0.3, g.WH * 0.3);
     const fyy = g.heightAt(fx, fz) - 0.05, cF = Math.cos(fyaw), sF = Math.sin(fyaw), fsm = id === 'region' ? [[-0.36, 5.55, -0.13]] : id === 'clay' ? [[0, 2.75, 0]] : [];
-    const blist = placeBuildings(id, g, { heightAt: g.heightAt, rnd: rng(id.length * 977 + 31), L, spawn: lm.spawn, colliders: lm.colliders, doors: lm.doors, talk, targets, pd: id === 'region' ? pathDistFn(L.paths) : null, covered: tun ? (x, z) => tun.coveredAt(x, z) : null, pickSpots, avoid: id === 'region' ? [[L.start[0], L.start[1], 12]] : [[lm.spawn[0] - 5, lm.spawn[1] - 7, 4], [lm.spawn[0], lm.spawn[1], 9]] });
+    const blist = placeBuildings(id, g, { heightAt: g.heightAt, rnd: rng(id.length * 977 + 31), L, spawn: lm.spawn, colliders: lm.colliders, doors: lm.doors, talk, targets, pd: id === 'region' ? pathDistFn(L.paths) : null, covered: tun ? (x, z) => tun.coveredAt(x, z) : null, pickSpots, avoid: id === 'region' ? [[L.start[0], L.start[1], 12], ...(L.landing ? [[L.landing[0], L.landing[1], 135]] : [])] : [[lm.spawn[0] - 5, lm.spawn[1] - 7, 4], [lm.spawn[0], lm.spawn[1], 9]] });
     const B = buildBuildings(scene, blist, { meshesFor, heightAt: g.heightAt, extraSmoke: fsm.map(([x, y, z]) => [fx + x * cF + z * sF, fyy + y, fz - x * sF + z * cF]) });
     lm.colliders.push(...B.colliders); targets.push(...B.targets);
     // trees grow last, clear of paths, doors, buildings, things to find and people to talk to
@@ -125,7 +127,8 @@ async function main() {
 
   // ---------- the wanderer ----------
   const P = { x: L.start[0], z: L.start[1], y: 0, yaw: Math.PI, moving: 0, swim: false, ph: 0 };
-  if (UI.S.pos) { P.x = UI.S.pos[0]; P.z = UI.S.pos[1]; }
+  if (UI.S.pos) { if (UI.S.grow !== GROWK.area) UI.S.pos = UI.S.pos.map((v) => v * Math.sqrt(GROWK.area / (UI.S.grow || 1))); P.x = UI.S.pos[0]; P.z = UI.S.pos[1]; }
+  UI.S.grow = GROWK.area;
   const pg = new THREE.Group(), pbody = new THREE.Group(), held = new THREE.Group(); pg.add(pbody, held); pg.scale.setScalar(1.1);
   held.position.set(0.55, 0.42, 0.2); held.rotation.set(0.15, 0, -0.12); held.scale.setScalar(1.25);
   const FBY = Object.fromEntries(FINDS.map((f) => [f.id, f]));
@@ -210,7 +213,7 @@ async function main() {
     const pool = W.targets.filter((t) => t.id && t.kind !== 'vein' && !UI.S.found[t.id]);
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     for (const t of pool) {
-      if (out.length >= 3) break; if (seen.has(t.id)) continue; seen.add(t.id); const e = UI.BYID[t.id]; if (!e) continue;
+      if (out.length >= fcK('rumours')) break; if (seen.has(t.id)) continue; seen.add(t.id); const e = UI.BYID[t.id]; if (!e) continue;
       const where = placeOf(t.c ? t.c.home[0] : t.pos.x, t.c ? t.c.home[1] : t.pos.z), low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
       out.push(e.cat === 'Creatures' ? `Something ${e.flyer === 'night' ? 'flutters after dark' : e.flyer === 'dusk' ? 'glides at dusk' : e.flyer === 'high' ? 'circles high overhead' : e.serpent ? 'swims in loops' : e.jumper ? 'leaps from the water' : e.big ? 'very large moves slowly' : 'moves about'} around ${where}. A note pinned here reads: “${e.habitat}.”`
         : e.cat === 'Insects' ? `Something small lives ${low(e.habitat)}.`
@@ -301,7 +304,7 @@ async function main() {
     const tun = W.tun, gAt0 = tun ? (x, z) => tun.groundAt(x, z, P.y) : heightAt, dk = W.B.deckAt, gAt = dk ? (x, z) => Math.max(gAt0(x, z), dk(x, z)) : gAt0;
     const mag = Math.hypot(mx, mz), ground = gAt(P.x, P.z);
     P.swim = ground < -0.35;
-    const speed = (P.swim ? 5.5 : running || keys.ShiftLeft ? 15 : 9) * mag;
+    const speed = (P.swim ? 5.5 * fcK('swim') : (running || keys.ShiftLeft ? 15 : 9) * fcK('walk')) * mag;
     if (mag > 0.05) {
       let nx = clamp(P.x + mx / mag * speed * dt, -W.g.WW / 2 - 50, W.g.WW / 2 + 50), nz = clamp(P.z + mz / mag * speed * dt, -W.g.WH / 2 - 50, W.g.WH / 2 + 50);
       for (const c of W.lm.colliders) { const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), rr = c.r + 0.45; if (d < rr && d > 0.001) { nx = c.x + dx / d * rr; nz = c.z + dz / d * rr; } }
@@ -374,7 +377,7 @@ async function main() {
       for (const n of W.nodes) if (n.hidden && avail(n)) { n.hidden = false; delete UI.S.mined[n.key]; showNode(n, true); }
       updateGlints(W.glints, W.nodes, P, !!UI.S.tools['tl-lens'], avail);
       const fresh = (tg) => (tg.kind === 'vein' ? avail(tg.node) : !UI.S.found[tg.id]);
-      const locked = sketchT > 0 && near && fresh(near) && Math.hypot(near.pos.x - P.x, near.pos.z - P.z) < near.r * 1.7;
+      const locked = sketchT > 0 && near && fresh(near) && Math.hypot(near.pos.x - P.x, near.pos.z - P.z) < near.r * 1.7 * fcK('reach');
       if (locked && near.c) near.pos.set(near.c.x, near.c.y + 1, near.c.z);
       if (!locked) {
         near = null; let bd = 1e9;
@@ -382,7 +385,7 @@ async function main() {
           if (!tg.id || !fresh(tg)) continue;
           if (tg.c) { if (!tg.c.outer.visible) continue; tg.pos.set(tg.c.x, tg.c.y + 1, tg.c.z); }
           if (tg.roost && !tg.roost.roost.visible) continue;
-          const dist = Math.hypot(tg.pos.x - P.x, tg.pos.z - P.z), d = dist - tg.r, dy = Math.abs(tg.pos.y - P.y);
+          const dist = Math.hypot(tg.pos.x - P.x, tg.pos.z - P.z), d = dist - tg.r * fcK('reach'), dy = Math.abs(tg.pos.y - P.y);
           if (dark > 0.3 && !tg.inTunnel && dy > 3.5) continue; // inside a tunnel, only what is in there with you
           // something to mine wins only when you walk right up to it, so it never steals a creature from you
           const sc = tg.kind === 'vein' ? (dist < (tg.node.wall ? 3.2 : 1.7) && dy < 3 ? -100 + dist : d) : d;
@@ -395,7 +398,7 @@ async function main() {
     }
     if (near && near.blocked && sketchHeld && t - blockToldAt > 4) { blockToldAt = t; const f = FBY[near.id]; UI.toast(`<b>${f.name}</b><span>You need ${PICK_NAME[f.tier]} for this. Make one at ${FORGE_NAME[W.id]}.</span>`, thumb(near.id)); }
     if (near && sketchHeld && !near.blocked && !UI.anyOpen()) {
-      const vein = near.kind === 'vein', f = vein ? FBY[near.id] : null, need = vein ? (f.tier ? 1.0 : 0.55) : 0.9, before = sketchT;
+      const vein = near.kind === 'vein', f = vein ? FBY[near.id] : null, need = vein ? (f.tier ? 1.0 : 0.55) : 0.9 * fcK('sketch'), before = sketchT;
       if (vein && !mining) startMining();
       sketchT += Math.min(0.25, raw); UI.setSketchProgress(sketchT / need);
       if (vein) {
@@ -411,7 +414,19 @@ async function main() {
     if (comp && UI.S.quality !== 'low') comp.composer.render(); else renderer.render(W.scene, camera);
     requestAnimationFrame(frame);
   }
-  window.__aero = { P, get W() { return W; }, WORLDS, L, enter, setHour: (h) => (hour = h), setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, renderer, UI, camera, thumb, vegThumb: (type) => renderSet(VEG[type]()), houseShot: (kind, v, size, yaw) => renderSet(kind === 'thumb' ? BUILD_THUMB[v]() : houseModel(kind, v), size || 320, yaw ?? -0.6), info: () => { renderer.render(W.scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, veg: W.vegs.count, creatures: W.creatures.length, targets: W.targets.length }; } };
+  // what the Field Expedition's add-ons read: three.js classes and the game's own model builders, then the game state
+  window.__aeroT = {
+    Mesh: THREE.Mesh, Group: THREE.Group, Dodeca: THREE.DodecahedronGeometry, Ico: THREE.IcosahedronGeometry, Cyl: THREE.CylinderGeometry, Cone: THREE.ConeGeometry,
+    Lambert: THREE.MeshLambertMaterial, Basic: THREE.MeshBasicMaterial, Color: THREE.Color, CanvasTexture: THREE.CanvasTexture, Plane: THREE.PlaneGeometry, Box: THREE.BoxGeometry,
+    Sphere: THREE.SphereGeometry, Torus: THREE.TorusGeometry, Circle: THREE.CircleGeometry, PointLight: THREE.PointLight, Vec3: THREE.Vector3, Oct: THREE.OctahedronGeometry,
+    Scene: THREE.Scene, Camera: THREE.PerspectiveCamera, Renderer: THREE.WebGLRenderer, Hemi: THREE.HemisphereLight, Dir: THREE.DirectionalLight, srgb: THREE.SRGBColorSpace,
+    P: Kit, Pe: meshesFor, ot: MAT, Rc: PAL, he: TREE_TYPES, geo: { GA: ico, ce: dode, te: oct, J: cyl, NA: cone, W: box, re: tor, AA: sph },
+    player: (look) => playerModel(look), thumb: (id) => thumb(id), model: (id) => modelOf(id),
+    scatter: (z, n, seed, sp, f) => pickSpots(z, n, rng(seed), sp, f), zone: (x, z) => zoneAt(x, z),
+  };
+  window.__aero = { xA: UI.S, Wt: UI.BYID, Zi: UI.ENTRIES, toast: UI.toast, openBook: UI.openBook, close: UI.closeAll, cam: camera, h: heightAt, get hour() { return hour; }, get day() { return day; }, T: window.__aeroT, player: pg, lantern,
+    P, get W() { return W; }, WORLDS, L, enter, setHour: (h) => (hour = h), setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, renderer, UI, camera, thumb, vegThumb: (type) => renderSet(VEG[type]()), houseShot: (kind, v, size, yaw) => renderSet(kind === 'thumb' ? BUILD_THUMB[v]() : houseModel(kind, v), size || 320, yaw ?? -0.6), info: () => { renderer.render(W.scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, veg: W.vegs.count, creatures: W.creatures.length, targets: W.targets.length }; } };
+  UI.flushFinds();
   requestAnimationFrame(frame);
 }
 main().catch((e) => { console.error(e); const m = document.querySelector('#loadMsg'); if (m) m.textContent = 'Something broke while building the world: ' + e.message; });

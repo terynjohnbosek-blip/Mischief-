@@ -11,7 +11,7 @@ export const SOURCES = {
 
 // Zone ids come from the terrain build. 0 sea, 1 heart water.
 export const PLACES = [
-  { id: 'pl-crest', zones: [2], name: 'The frozen crest', text: 'On your map: the spiked crest across the top of the land. Its banner seems to read "Everfrost Mane"; the lettering is small, so treat that reading as mine, not yours. In the game it is ice and frost-quarry ground.' },
+  { id: 'pl-crest', zones: [2], name: 'The frozen crest', text: 'On your map: the spiked crest across the top of the land. Its banner reads "Eastray Home" on the colour version of your map, with "Ice Moors" written just below. In the game it is ice and frost-quarry ground.' },
   { id: 'pl-pine', zones: [3], name: 'The pine shoulder', text: 'On your map: close-packed conifers below the crest, wrapped around the bay under the beak. The label near the beak is too small to read in this copy.' },
   { id: 'pl-west', zones: [4], name: 'The western lobe', text: 'On your map: the rounded lobe west of the inner bay, drawn with small peaks.' },
   { id: 'pl-heart', zones: [5, 1], name: 'The heart water', text: 'On your map: heart-shaped water at the centre, with one tiny island near its top. It opens to the sea through a narrow strait, so the game treats it as an inland sea.' },
@@ -21,7 +21,7 @@ export const PLACES = [
   { id: 'pl-plain', zones: [9], name: 'The cracked white plain', text: 'On your map: open white ground in the south-east, crossed by jagged branching lines. The game reads it as crusted flats with warm seeps; that reading is a proposal.' },
   { id: 'pl-river', zones: [10], name: 'The open river country', text: 'On your map: open ground with drawn rivers between the forests.' },
 ];
-export const MAP_LABELS = 'Banner in the corner of your map: "Fabled". Banner on the crest: possibly "Everfrost Mane". Other labels could not be read at this size.';
+export const MAP_LABELS = 'Banner in the corner of your map: "Fabled". Banner on the crest: "Eastray Home", with "Ice Moors" written below it (both clear on the colour version of your map). Other labels on the ink map could not be read at this size.';
 
 // Creatures. habitat = where your text puts it; zones = where this slice places it (a game proposal).
 export const CREATURES = [
